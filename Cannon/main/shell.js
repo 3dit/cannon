@@ -245,37 +245,41 @@ CATALOG.shell = function () {
 
 		var ray = new CANNON.Ray(lastPos, nextPos);
 		ray.collisionFilterGroup = self.engine.collisionGroups.projectile;
-		ray.collisionFilterMask = self.engine.collisionGroups.target;//rays can't collide with projectiles, only targets - so they don't collide with shell bodies ('eg, themselves')
+		ray.collisionFilterMask = self.engine.collisionGroups.target;
 		ray.skipBackfaces = true;
 		var rcr = new CANNON.RaycastResult();
-		var r2 = ray.intersectWorld(self.engine.world, { mode: CANNON.Ray.ALL, result: rcr });
+		ray.intersectWorld(self.engine.world, { mode: CANNON.Ray.CLOSEST, result: rcr });
 
 		self.engine.viewManager.monitorData.sv = { v: 'shellspeed ' + (shellBody.velocity.length()) };
 
-		if (rcr.body != null && !rcr.body.isGameShell /* isGameShell here is useless*/) {
+		if (rcr.body != null && !rcr.body.isGameShell) {
 			var hitPointWorld = rcr.hitPointWorld;
 			var hitNormalWorld = rcr.hitNormalWorld;
-			var distance = rcr.distance;
-
-			//http://www.3dkingdoms.com/weekly/weekly.php?a=2
 
 			var deltaVector = new CANNON.Vec3(dx, dy, dz);
-
 			var velocity = shellBody.velocity.length();
-			//self.engine.viewManager.monitorData.sv = { v: 'speed ' + (shellBody.velocity.length()) };
 
 			var N_dot_Normal = hitNormalWorld.dot(deltaVector) * -2.0;
-
 			var reflectionVector = deltaVector.vadd(hitNormalWorld.scale(N_dot_Normal));
-
-			shellBody.position.copy(hitPointWorld);
-
 			reflectionVector.normalize();
-
 			reflectionVector = reflectionVector.scale(velocity * 0.8);
 
-			shellBody.velocity.copy(reflectionVector);
+			// Ensure reflection direction points away from surface (sanity-check for steep angles)
+			if (reflectionVector.dot(hitNormalWorld) < 0) {
+				reflectionVector = hitNormalWorld.scale(velocity * 0.8);
+			}
 
+			// Offset position along normal by sphere radius so the next frame's ray
+			// starts clearly above the surface — prevents re-collision at t≈0 and
+			// embedding when the shell hits at steep angles
+			shellBody.position.set(
+				hitPointWorld.x + hitNormalWorld.x * pcRadius * 2,
+				hitPointWorld.y + hitNormalWorld.y * pcRadius * 2,
+				hitPointWorld.z + hitNormalWorld.z * pcRadius * 2
+			);
+
+			shellBody.velocity.copy(reflectionVector);
+			shellBody.angularVelocity.set(0, 0, 0);
 		}
 
 

@@ -270,7 +270,7 @@
 		self.cHfBody = new CANNON.Body({
 		    mass: 0,
 		    collisionFilterGroup: ENGINE.collisionGroups.target,
-            collisionFilterMask: ENGINE.collisionGroups.target
+            collisionFilterMask: -1  // accept all groups so shell rays can detect terrain
 		});
 		self.cHfBody.addShape(self.cHfShape);
 
