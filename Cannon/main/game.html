@@ -1,0 +1,145 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+    <title>Tank Game</title>
+    <meta charset="utf-8">
+    <link rel="stylesheet" href="css/style.css" type="text/css" />
+    <meta name="viewport" content="width=device-width, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0">
+	<script src="../Scripts/jquery-1.6.4.min.js"></script>
+	<script src="../Scripts/jquery.signalR-2.2.0.min.js"></script>
+	<!--<script src="/Scripts/jquery-1.6.4.js"></script>
+	<script src="/Scripts/jquery.signalR-2.2.0.js"></script>-->
+	<script src="/signalr/hubs"></script>
+	<script src="../libs/d3/d3.min.js"></script>
+</head>
+<body>
+
+	<!-- SKY SHADERS START -->
+    <script type="application/x-glsl" id="sky-vertex">
+        varying vec2 vUV;
+
+        void main() {
+        vUV = uv;
+        vec4 pos = vec4(position, 1.0);
+        gl_Position = projectionMatrix * modelViewMatrix * pos;
+        }
+    </script>
+    <script type="application/x-glsl" id="sky-fragment">
+        uniform sampler2D texture;
+        varying vec2 vUV;
+
+        void main() {
+        vec4 sample = texture2D(texture, vUV);
+        gl_FragColor = vec4(sample.xyz, sample.w);
+        }
+	<!-- SKY SHADERS END-->
+
+    </script> 
+    <script src="../libs/tgen.js"></script>
+    <script src="../libs/Three_68.js"></script>
+    <script src="../libs/cannon.js"></script>
+	<script src="../libs/DeviceOrientationControls.js"></script>
+
+    <script src="View.js"></script>
+    <script src="Engine.js"></script>
+
+    <script src="dat_gui.js"></script>
+    <script src="build_functions.js"></script>
+    <script src="actor.js"></script>
+    <script src="t90.js"></script>
+    <script src="t90c.js"></script>
+    <script src="jengaTower.js"></script>
+    <script src="generalSkyBox.js"></script>
+    <script src="StarSky1.js"></script>
+    <script src="simpleStarField.js"></script>
+    <script src="textureBall.js"></script>
+	<script src="heightFieldGeometryGenerator.js"></script>
+	<script src="shell.js"></script>
+	<script src="shellv2.js"></script>
+	<script src="landscape01.js"></script>
+	<script src="terrainGenerator.js"></script>
+	<script src="vrRig.js"></script>
+	<script src="geometryStarField.js"></script>
+
+    <script src="./shaders/SkyShader.js"></script>
+    <script src="skyEffect.js"></script>
+
+    <script src="../libs/dat.gui.js"></script>
+    <script src="../libs/TrackballControls.js"></script>
+    <script src="../libs/Detector.js"></script>
+    <script src="../libs/Stats.js"></script>
+    <script src="../libs/smoothie.js"></script>
+    <script src="../libs/OBJLoader.js"></script>
+
+    <script src="js/scottUtils.js"></script>
+    <script src="./js/scottLoader.js"></script>
+
+    <script src="app.js"></script>
+
+	<div id="hud" style="display:none;z-index:10000;position:absolute;left:25px;top:150px;width:0px;height:0px;">
+		<svg width="300" height="400" xmlns="http://www.w3.org/2000/svg" stroke="null" style="vector-effect: non-scaling-stroke;">
+			<g id="hudGroup">
+				<g id="svg_49">
+					<text fill="#ff0" stroke-width="0" x="20.10496" y="34.40909" id="svg_1" font-size="24" font-family="Helvetica, Arial, sans-serif" text-anchor="start" xml:space="preserve" stroke="#ff0">System</text>
+					<path fill="none" stroke-width="1.5" d="m12.3125,123.73339l51.75,-48.70589l172.50002,0l51.74998,48.70589l-276,0z" id="svg_2" stroke="#ff0" />
+					<text fill="#ff0" stroke-width="0" x="34.5" y="183.5" id="svg_4" font-size="24" font-family="Helvetica, Arial, sans-serif" text-anchor="start" xml:space="preserve" transform="matrix(0.5682159066200256,0,0,0.5682159066200256,14.606446283869445,69.73313108086586) " stroke="#ff0">Velocity</text>
+					<text fill="#ff0" stroke-width="0" stroke-opacity="null" fill-opacity="null" x="92.5" y="177.5" id="svg_velocity" font-size="24" font-family="Helvetica, Arial, sans-serif" text-anchor="start" xml:space="preserve" stroke="#ff0">0000</text>
+					<path fill="#ff0" id="svg_skull" stroke-width="0" stroke-opacity="null" fill-opacity="null" d="m272.15464,16.59517c-0.37729,2.21919 -1.34101,4.3401 -1.40591,6.62851c0.08635,1.32499 -0.76936,2.0367 -1.94079,2.01164c-1.25991,1.35667 0.15551,3.50073 1.58107,4.04838c1.45486,1.01446 3.25973,-0.11909 4.7009,0.79092c1.91364,1.55396 2.71254,4.30917 2.05234,6.72462c-0.65642,1.99396 2.70375,1.26877 1.43988,-0.32515c-0.97614,-1.55794 1.84009,-1.04285 1.11912,0.43627c-0.13624,1.18732 0.84309,1.57163 0.40726,2.72193c1.13541,0.67631 -0.09518,1.05499 -0.78675,1.18268c-1.6195,0.83864 0.29294,-1.5023 -0.99003,-2.1947c-1.17488,0.26525 -0.37878,2.309 -0.78205,2.07295c-0.8302,-0.67531 -0.82959,-3.20013 -2.22295,-1.55272c-0.46244,-2.0299 0.38132,-4.14396 -0.26866,-6.16207c0.26626,-1.50715 -2.02445,-2.02701 -1.73472,-0.27897c0.1155,2.66789 -0.66437,5.33046 -0.21678,7.98521c0.61646,1.63742 2.3406,2.37506 3.42272,3.63862c0.88871,0.97427 2.04085,2.01593 3.42409,1.70919c1.56888,-0.07065 3.14064,-0.22116 4.70244,0.03759c1.96442,0.06436 3.46401,-1.54865 5.14045,-2.37722c1.97078,-1.62561 1.66049,-4.52928 1.46402,-6.8422c-0.2409,-1.42797 0.28773,-2.8566 0.18921,-4.2712c-1.42083,-1.80592 -2.58655,1.36835 -2.18181,2.73212c-0.0001,1.71552 0.31704,3.9254 -1.2583,5.04291c-1.30008,-0.03405 -2.53738,0.4565 -3.84749,0.20001c-1.06308,0.6558 -2.785,0.63896 -3.1359,-0.92219c-0.14009,-1.3864 0.46463,-2.83989 -0.35702,-4.13379c0.72193,0.6459 1.98146,-0.55784 1.27951,0.89022c-0.85618,1.17872 0.72498,2.99505 1.32021,1.25524c0.19748,-1.16731 -0.85422,-2.71659 0.87455,-2.4665c0.35256,0.41175 -1.20395,3.2919 0.9237,2.56405c1.5169,-0.34516 -0.26987,-2.81699 1.78431,-2.82558c0.99415,-1.21581 0.72647,-3.49468 2.24716,-4.41703c1.69556,-1.19199 4.34289,-0.33142 5.55308,-2.35006c1.03151,-1.03301 0.54609,-3.89617 -1.2329,-2.94747c-2.22316,0.22513 -0.45877,-3.12792 -0.5208,-4.38435c0.52382,-1.0943 -0.63613,-3.39781 -0.23671,-3.6422c0.75472,1.19952 1.02503,2.60249 0.86272,4.00432c-0.01395,1.1888 -0.49927,4.41061 1.09172,2.42452c0.53859,-1.38413 0.38195,-2.95192 0.76567,-4.39195c0.74009,-3.10899 -0.58506,-6.21971 -2.06236,-8.85301c-1.25819,-1.41763 -2.8555,-2.54771 -4.35549,-3.66037c-2.52304,-0.98574 -5.30888,-1.16233 -7.9736,-0.91528c-2.35705,0.42441 -4.84963,0.87186 -6.72732,2.54129c-1.82997,1.1201 -3.58255,2.60776 -4.30602,4.76002c-0.63047,1.73386 -1.7345,3.49958 -1.23273,5.42565c0.47988,1.60559 0.22536,3.27306 0.30306,4.91414c0.81805,1.87559 1.59038,-0.95975 1.51383,-1.89759c0.04529,-1.77844 0.94853,-3.35262 1.61409,-4.93143l0,0l-0.00002,0.00003zm15.0253,3.81542c1.68226,0.12522 3.81225,1.09837 3.85816,3.12719c0.2558,2.03597 -1.32786,4.00948 -3.35736,3.80982c-1.84343,-0.1573 -3.02242,-1.81142 -2.90001,-3.67113c-0.61718,-1.33343 0.34326,-2.76155 1.63225,-3.06808c0.24996,-0.08731 0.50689,-0.15267 0.76695,-0.1978l0,0l0.00001,0zm-11.3524,0.17341c1.95154,-0.36054 4.1719,0.89708 4.17842,3.14109c0.18329,2.16936 -2.03387,2.59438 -3.54632,3.13784c-1.04655,0.70196 -2.13366,0.04838 -3.00326,-0.65887c-1.12826,-1.22677 -0.79664,-3.69889 0.39469,-4.81872c0.5777,-0.44413 1.29284,-0.61873 1.97647,-0.80134zm6.67789,5.72296c0.94476,1.34891 2.07896,3.40592 0.85718,4.93688c-1.08461,0.9036 -1.22135,-1.28527 -2.35975,-0.2544c-1.06795,-0.9716 -0.08297,-2.94872 0.66637,-3.93575c0.24698,-0.28423 0.5296,-0.53446 0.83621,-0.74673l-0.00001,0z" stroke="#f00" />
+					<path fill="#ff0" id="svg_hand" stroke-width="0" stroke-opacity="null" fill-opacity="null" d="m251.14038,191.73682c-5.67446,-0.74363 -10.53308,-4.07154 -12.00569,-8.2865c-0.70038,-2.1515 -0.29029,-4.40859 -0.42832,-6.60678c-0.02604,-5.64308 -0.03934,-11.28618 -0.0589,-16.92927c0.66628,-1.75167 3.47853,-2.67295 5.61781,-1.80692c0.1861,-0.46014 0.04969,-1.28537 0.11493,-1.88313c-0.37937,-1.643 1.17197,-3.31433 3.4252,-3.42552c1.29307,-0.00635 2.8412,0.73595 2.25189,-0.90781c-0.39956,-1.69297 1.35954,-3.62131 3.76546,-3.46525c2.29914,-0.16117 4.04507,1.60619 3.76767,3.24443c0.10695,0.97799 2.9105,-0.64081 3.89055,0.44644c1.24998,0.56038 2.10502,1.62963 1.86897,2.73511c0.07246,3.02832 -0.09761,6.07585 0.18231,9.08959c2.0558,-0.78611 4.98506,0.17979 5.40612,1.90921c-0.04657,5.37306 0.11871,10.74992 -0.12507,16.1199c-0.82753,5.52357 -7.78199,10.19451 -15.20632,9.86277c-0.82272,0.00165 -1.65264,0.00776 -2.4666,-0.09625l0,0l-0.00001,-0.00002zm5.07675,-1.46717c6.23213,-0.79559 11.1349,-5.34698 10.78379,-10.13295c0.04766,-4.62576 0.24146,-9.25833 0.01454,-13.88097c-0.145,-1.69013 -3.85409,-1.28096 -3.61428,0.27856c-0.00113,3.42839 -0.00227,6.85677 -0.00341,10.28516c-1.15482,0.89959 -3.22182,0.35777 -4.60659,1.0889c-3.07848,1.01459 -5.0346,3.49905 -5.1017,6.00055c-1.66038,1.94479 -2.41208,-1.22023 -1.45969,-2.26292c1.10108,-3.14518 4.97564,-5.49187 9.23145,-5.80004c-0.03482,-7.23569 0.09015,-14.47399 -0.11182,-21.70759c-1.20496,-2.04904 -4.58144,-0.25184 -3.6828,1.54244c-0.08854,5.4705 -0.00921,10.94227 -0.13312,16.41238c-0.80484,0.97261 -2.32992,0.05022 -1.83246,-0.84736c-0.03438,-6.85259 -0.06877,-13.70517 -0.10316,-20.55776c-0.64577,-1.21021 -3.50673,-1.02114 -3.55176,0.30712c-0.03537,7.07172 -0.07074,14.14344 -0.10611,21.21516c-0.75282,0.8011 -2.29914,0.1046 -1.88273,-0.76985c-0.02781,-5.32687 0.07739,-10.65604 -0.10645,-15.98101c-0.04703,-1.58492 -3.5602,-1.54566 -3.60708,-0.07581c-0.07026,5.46028 0.01883,10.92348 -0.19274,16.38139c0.19919,1.3902 -2.39306,0.72706 -1.79578,-0.32456c-0.03167,-3.71042 0.08632,-7.42492 -0.11402,-11.13197c-1.18158,-2.28735 -4.71507,-0.39899 -3.72972,1.50217c0.01185,6.57952 -0.0794,13.16231 0.14088,19.73979c0.54038,5.05358 6.9811,9.21474 13.68131,8.88264c0.63195,-0.01989 1.26202,-0.07441 1.88346,-0.16345l0,0l-0.00001,-0.00002z" stroke="#f00" />
+					<line fill="none" stroke-width="4" x1="88.63637" y1="113.88891" x2="143.18182" y2="118.93941" id="svg_27" stroke-linejoin="null" stroke-linecap="null" transform="rotate(2.1792428493499756 115.9090957641604,116.41415405273402) " stroke="#ff0" />
+					<g id="svg_31" stroke="null">
+						<text fill="#ff0" stroke-width="0" stroke-opacity="null" x="40.15153" y="118.93941" id="svg_16" font-size="12" font-family="Helvetica, Arial, sans-serif" text-anchor="start" xml:space="preserve" stroke="#ff0">0</text>
+						<text fill="#ff0" stroke-width="0" stroke-opacity="null" x="54.29294" y="103.7879" id="svg_17" font-size="12" font-family="Helvetica, Arial, sans-serif" text-anchor="start" xml:space="preserve" stroke="#ff0">10</text>
+						<text fill="#ff0" stroke-width="0" stroke-opacity="null" x="76.51516" y="92.67679" id="svg_18" font-size="12" font-family="Helvetica, Arial, sans-serif" text-anchor="start" xml:space="preserve" stroke="#ff0">20</text>
+						<text fill="#ff0" stroke-width="0" stroke-opacity="null" x="99.24243" y="88.63639" id="svg_19" font-size="12" font-family="Helvetica, Arial, sans-serif" text-anchor="start" xml:space="preserve" stroke="#ff0">30</text>
+						<text fill="#ff0" stroke-width="0" stroke-opacity="null" x="122.9798" y="87.62629" id="svg_20" font-size="12" font-family="Helvetica, Arial, sans-serif" text-anchor="start" xml:space="preserve" stroke="#ff0">40</text>
+						<text fill="#ff0" stroke-width="0" stroke-opacity="null" x="144.19192" y="87.62629" id="svg_21" font-size="12" font-family="Helvetica, Arial, sans-serif" text-anchor="start" xml:space="preserve" stroke="#ff0">50</text>
+						<text fill="#ff0" stroke-width="0" stroke-opacity="null" x="167.42424" y="87.62629" id="svg_22" font-size="12" font-family="Helvetica, Arial, sans-serif" text-anchor="start" xml:space="preserve" stroke="#ff0">60</text>
+						<text fill="#ff0" stroke-width="0" stroke-opacity="null" x="188.63636" y="88.13134" id="svg_23" font-size="12" font-family="Helvetica, Arial, sans-serif" text-anchor="start" xml:space="preserve" stroke="#ff0">70</text>
+						<text fill="#ff0" stroke-width="0" stroke-opacity="null" x="210.35352" y="92.17174" id="svg_24" font-size="12" font-family="Helvetica, Arial, sans-serif" text-anchor="start" xml:space="preserve" stroke="#ff0">80</text>
+						<text fill="#ff0" stroke-width="0" stroke-opacity="null" x="229.04039" y="103.7879" id="svg_29" font-size="12" font-family="Helvetica, Arial, sans-serif" text-anchor="start" xml:space="preserve" stroke="#ff0">90</text>
+						<text fill="#ff0" stroke-width="0" stroke-opacity="null" x="244.1919" y="118.43436" id="svg_30" font-size="12" font-family="Helvetica, Arial, sans-serif" text-anchor="start" xml:space="preserve" stroke="#ff0">100</text>
+					</g>
+					<ellipse fill="none" stroke-width="4" stroke-opacity="null" fill-opacity="null" cx="87.12122" cy="299.24242" id="svg_33" rx="52.02019" ry="52.02019" stroke="#ff0" />
+					<g id="svg_26" stroke="null">
+						<text id="svg_3" fill="#ff0" stroke-width="0" stroke-opacity="null" fill-opacity="null" x="83.5" y="263" class="altmeter" font-size="12" font-family="Lucida Console" text-anchor="start" xml:space="preserve" stroke="#ff0">0</text>
+						<text id="svg_6" fill="#ff0" stroke-width="0" stroke-opacity="null" fill-opacity="null" x="107.01" y="270.64" class="altmeter" font-size="12" font-family="Lucida Console" text-anchor="start" xml:space="preserve" stroke="#ff0">1</text>
+						<text id="svg_7" fill="#ff0" stroke-width="0" stroke-opacity="null" fill-opacity="null" x="121.54" y="290.64" class="altmeter" font-size="12" font-family="Lucida Console" text-anchor="start" xml:space="preserve" stroke="#ff0">2</text>
+						<text id="svg_8" fill="#ff0" stroke-width="0" stroke-opacity="null" fill-opacity="null" x="121.54" y="315.36" class="altmeter" font-size="12" font-family="Lucida Console" text-anchor="start" xml:space="preserve" stroke="#ff0">3</text>
+						<text id="svg_10" fill="#ff0" stroke-width="0" stroke-opacity="null" fill-opacity="null" x="107.01" y="335.36" class="altmeter" font-size="12" font-family="Lucida Console" text-anchor="start" xml:space="preserve" stroke="#ff0">4</text>
+						<text id="svg_11" fill="#ff0" stroke-width="0" stroke-opacity="null" fill-opacity="null" x="83.5" y="343" class="altmeter" font-size="12" font-family="Lucida Console" text-anchor="start" xml:space="preserve" stroke="#ff0">5</text>
+						<text id="svg_13" fill="#ff0" stroke-width="0" stroke-opacity="null" fill-opacity="null" x="59.99" y="335.36" class="altmeter" font-size="12" font-family="Lucida Console" text-anchor="start" xml:space="preserve" stroke="#ff0">6</text>
+						<text id="svg_14" fill="#ff0" stroke-width="0" stroke-opacity="null" fill-opacity="null" x="45.46" y="315.36" class="altmeter" font-size="12" font-family="Lucida Console" text-anchor="start" xml:space="preserve" stroke="#ff0">7</text>
+						<text id="svg_15" fill="#ff0" stroke-width="0" stroke-opacity="null" fill-opacity="null" x="45.46" y="290.64" class="altmeter" font-size="12" font-family="Lucida Console" text-anchor="start" xml:space="preserve" stroke="#ff0">8</text>
+						<text id="svg_25" fill="#ff0" stroke-width="0" stroke-opacity="null" fill-opacity="null" x="59.99" y="270.64" class="altmeter" font-size="12" font-family="Lucida Console" text-anchor="start" xml:space="preserve" stroke="#ff0">9</text>
+					</g>
+					<ellipse fill="#C97A86" stroke-width="4" stroke-opacity="null" cx="87.5" cy="299.5" id="svg_28" rx="4" ry="4" stroke="null" />
+					<g class="purgeButton">
+						<rect id="svg_12" fill="#C97A86" stroke="null" stroke-width="4" stroke-opacity="null" fill-opacity="null" x="193.5" y="227.5" width="80" height="34" />
+						<text fill="#000000" stroke="null" stroke-width="0" stroke-opacity="null" fill-opacity="null" x="204.5" y="251.5" id="svg_34" font-size="20" font-family="Euphoria, sans-serif" text-anchor="start" xml:space="preserve" font-weight="bold">Purge</text>
+						
+					</g>
+					<g id="svg_38" class="allStop">
+						<rect id="svg_32" fill="#C97A86" stroke="null" stroke-width="4" stroke-opacity="null" fill-opacity="null" x="193.5" y="265.5" width="80" height="34" />
+						<text fill="#000000" stroke="null" stroke-width="0" stroke-opacity="null" fill-opacity="null" x="198.5" y="288.5" id="svg_35" font-size="20" font-family="Euphoria, sans-serif" text-anchor="start" xml:space="preserve" font-weight="bold">AllStop</text>
+					</g>
+					<g id="svg_48">
+						<text fill="#ff0" stroke-width="0" x="57.61501" y="230.83328" id="svg_37" font-size="24" font-family="Helvetica, Arial, sans-serif" text-anchor="start" xml:space="preserve" transform="matrix(0.5682159066200256,0,0,0.5682159066200256,14.606446283869445,69.73313108086586) " stroke="#ff0">Delta</text>
+						<rect stroke="#ff0" id="svg_40" height="19.84082" width="30.71704" y="184.05955" x="94.62691" fill-opacity="null" stroke-opacity="null" fill="none" />
+						<rect stroke="#ff0" id="svg_43" height="19.84082" width="30.71704" y="184.05955" x="145.55566" fill-opacity="null" stroke-opacity="null" fill="none" />
+						<rect stroke="#ff0" id="svg_44" height="19.84082" width="30.71704" y="184.05955" x="196.29932" fill-opacity="null" stroke-opacity="null" fill="none" />
+						<rect stroke="#ff0" id="svg_45" height="19.84082" width="60.71704" y="184.05955" x="247.09932" fill-opacity="null" stroke-opacity="null" fill="none" />
+						<text id="delta_vel_x" stroke="#ff0" xml:space="preserve" text-anchor="start" font-family="Helvetica, Arial ,sans-serif" font-size="12" y="198.30258" x="97.95803" fill-opacity="null" stroke-opacity="null" fill="none">000</text>
+						<text id="delta_vel_y" stroke="#ff0" xml:space="preserve" text-anchor="start" font-family="Helvetica, Arial ,sans-serif" font-size="12" y="198.55321" x="148.2848" fill-opacity="null" stroke-opacity="null" fill="none">000</text>
+						<text id="delta_vel_z" stroke="#ff0" xml:space="preserve" text-anchor="start" font-family="Helvetica, Arial ,sans-serif" font-size="12" y="198.30258" x="198.86023" fill-opacity="null" stroke-opacity="null" fill="none">000</text>
+						<text id="delta_val" stroke="#ff0" xml:space="preserve" text-anchor="start" font-family="Helvetica, Arial ,sans-serif" font-size="12" y="198.30258" x="248.86023" fill-opacity="null" stroke-opacity="null" fill="none">000</text>
+					</g>
+				</g>
+			</g>
+		</svg>
+
+	</div>
+
+
+</body>
+</html>

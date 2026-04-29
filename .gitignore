@@ -1,0 +1,45 @@
+# Build output
+[Bb]in/
+[Oo]bj/
+
+# NuGet
+packages/
+*.nupkg
+project.lock.json
+project.assets.json
+
+# Visual Studio
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.userprefs
+*.pidb
+
+# Publish profiles & artifacts
+*.pubxml
+*.pubxml.user
+*.publishproj
+PublishScripts/
+[Pp]ublic[Oo]utput/
+
+# ASP.NET
+App_Data/
+*.VisualState.xml
+
+# Logs & temp
+[Ll]og/
+[Ll]ogs/
+*.log
+*.tmp
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+*.pyo

@@ -1,0 +1,79 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+	<title>CONTROL</title>
+	<meta charset="utf-8" />
+	<script src="Scripts/jquery-1.6.4.js"></script>
+	<script src="Scripts/jquery.signalR-2.2.0.js"></script>
+	<script src="/signalr/hubs"></script>
+	<script>
+		$(function () {
+
+			var hub = $.connection.controlhub;
+			var hubStarted = false;
+			var lastEncoded = '';
+
+			$.connection.hub.start().done(function () {
+				console.log("HUB STARTED");
+				hubStarted = true;
+			});
+
+			function pollGamePad() {
+				var gp = navigator.getGamepads();
+				var hub = $.connection.controlhub;
+				var targetGamePadIndex = 0;
+
+				if (gp && gp.length > 0 && gp[targetGamePadIndex]) {
+					var buttonArray = [];
+					var axesArray = [];
+					var values = '';
+					for (var i = 0; i < 16; i++) {
+						buttonArray[i] = gp[targetGamePadIndex].buttons[i];
+					}
+					for (var j = 0; j < 4; j++) {
+						axesArray[j] = gp[targetGamePadIndex].axes[j];
+					}
+					
+					if (hubStarted) {
+						var hub = $.connection.controlhub;
+						var encoded = '';
+						for (var i = 0; i < 16; i++) encoded += buttonArray[i].pressed === true ? '1' : '0';
+						encoded += '|';
+						for (var j = 0; j < 4; j++) encoded += Math.floor(axesArray[j] * 1e12) + '|';
+						
+						if (lastEncoded != encoded) hub.server.gamePadEvent(encoded);
+						lastEncoded = encoded;
+						
+						//hub.server.sendMessage("Hello");
+						$("#output").text('PRESSED');
+					}
+
+					////steering and turret
+					//var tolerence = 1e7;
+					//var th = gp[targetGamePadIndex].axes[2];
+					//tank1.requestTurretRotation(th);
+					//var te = gp[targetGamePadIndex].axes[3];
+					//tank1.requestGunElevation(te / 2);
+					//var ta = gp[targetGamePadIndex].axes[1];
+					//ta = Math.floor(ta * tolerence) / tolerence;
+					//tank1.accelerateIncrement(-ta / 10);
+					//var tt = gp[targetGamePadIndex].axes[0];
+					//tt = Math.floor(tt * tolerence) / tolerence;
+					//tank1.turnIncrement(-(tt / 2));
+				} else {
+					$("#output").text('');
+				}
+			}
+
+
+			setInterval(function () { pollGamePad(); }, 50);
+
+		});
+	</script>
+</head>
+<body>
+	<h1>Control Application</h1>
+	<div id="output"></div>
+	<div id="buttonstate"></div>
+</body>
+</html>

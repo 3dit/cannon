@@ -1,0 +1,67 @@
+# 3ds Max Wavefront OBJ Exporter v0.94b - (c)2007 guruware
+# File Created: 15.09.2015 23:10:03
+
+newmtl Metal_Chrome
+	Ns 20.0000
+	Ni 1.5000
+	d 1.0000
+	Tr 1.0000
+	Tf 1.0000 1.0000 1.0000 
+	illum 2
+	Ka 0.0000 0.0000 0.0000
+	Kd 0.4392 0.4392 0.4392
+	Ks 1.3500 1.3500 1.3500
+	Ke 0.0000 0.0000 0.0000
+
+newmtl trigger_guard
+	Ns 70.0000
+	Ni 1.5000
+	d 1.0000
+	Tr 1.0000
+	Tf 1.0000 1.0000 1.0000 
+	illum 2
+	Ka 0.0000 0.0000 0.0000
+	Kd 0.7333 0.4784 0.2588
+	Ks 0.7700 0.2506 0.1359
+	Ke 0.0000 0.0000 0.0000
+	map_refl C:\Program Files\Autodesk\3ds Max 2009\maps\Backgrounds\SUNSET90.jpg
+
+newmtl wire_229154215
+	Ns 32
+	d 1
+	Tr 1
+	Tf 1 1 1
+	illum 2
+	Ka 0.0000 0.0000 0.0000
+	Kd 0.8980 0.6039 0.8431
+	Ks 0.3500 0.3500 0.3500
+
+newmtl Metal_Black_Plain
+	Ns 26.0000
+	Ni 1.5000
+	d 1.0000
+	Tr 1.0000
+	Tf 1.0000 1.0000 1.0000 
+	illum 2
+	Ka 0.0000 0.0000 0.0000
+	Kd 0.4392 0.4392 0.4392
+	Ks 1.2690 1.2690 1.2690
+	Ke 0.0000 0.0000 0.0000
+	map_Ka Map__12_Noise.tga
+	map_Kd Map__12_Noise.tga
+
+newmtl Wood_Ash
+	Ns 0.0000
+	Ni 1.5000
+	d 1.0000
+	Tr 1.0000
+	Tf 1.0000 1.0000 1.0000 
+	illum 2
+	Ka 0.0000 0.0000 0.0000
+	Kd 0.5804 0.4118 0.1961
+	Ks 0.0000 0.0000 0.0000
+	Ke 0.0000 0.0000 0.0000
+	map_Ka C:\Program Files\Autodesk\3ds Max 2009\maps\Wood\Tutash.jpg
+	map_Kd C:\Program Files\Autodesk\3ds Max 2009\maps\Wood\Tutash.jpg
+	map_bump C:\Program Files\Autodesk\3ds Max 2009\maps\Wood\Tutash.jpg
+	bump C:\Program Files\Autodesk\3ds Max 2009\maps\Wood\Tutash.jpg

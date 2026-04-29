@@ -1,0 +1,315 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="12.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProductVersion>
+    </ProductVersion>
+    <SchemaVersion>2.0</SchemaVersion>
+    <ProjectGuid>{794B38FF-38FB-4BBE-94BC-D76902F484A1}</ProjectGuid>
+    <ProjectTypeGuids>{349c5851-65df-11da-9384-00065b846f21};{fae04ec0-301f-11d3-bf4b-00c04f79efbc}</ProjectTypeGuids>
+    <OutputType>Library</OutputType>
+    <AppDesignerFolder>Properties</AppDesignerFolder>
+    <RootNamespace>Cannon</RootNamespace>
+    <AssemblyName>Cannon</AssemblyName>
+    <TargetFrameworkVersion>v4.5</TargetFrameworkVersion>
+    <UseIISExpress>true</UseIISExpress>
+    <IISExpressSSLPort />
+    <IISExpressAnonymousAuthentication />
+    <IISExpressWindowsAuthentication />
+    <IISExpressUseClassicPipelineMode />
+    <UseGlobalApplicationHostFile />
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>bin\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Microsoft.AspNet.SignalR.Core, Version=2.2.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.AspNet.SignalR.Core.2.2.0\lib\net45\Microsoft.AspNet.SignalR.Core.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="Microsoft.AspNet.SignalR.SystemWeb, Version=2.2.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.AspNet.SignalR.SystemWeb.2.2.0\lib\net45\Microsoft.AspNet.SignalR.SystemWeb.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="Microsoft.Owin, Version=2.1.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.Owin.2.1.0\lib\net45\Microsoft.Owin.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="Microsoft.Owin.Host.SystemWeb, Version=2.1.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.Owin.Host.SystemWeb.2.1.0\lib\net45\Microsoft.Owin.Host.SystemWeb.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="Microsoft.Owin.Security, Version=2.1.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.Owin.Security.2.1.0\lib\net45\Microsoft.Owin.Security.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="Newtonsoft.Json, Version=6.0.0.0, Culture=neutral, PublicKeyToken=30ad4fe6b2a6aeed, processorArchitecture=MSIL">
+      <HintPath>..\packages\Newtonsoft.Json.6.0.4\lib\net45\Newtonsoft.Json.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="Owin, Version=1.0.0.0, Culture=neutral, PublicKeyToken=f0ebd12fd5e55cc5, processorArchitecture=MSIL">
+      <HintPath>..\packages\Owin.1.0\lib\net40\Owin.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="System.Web.DynamicData" />
+    <Reference Include="System.Web.Entity" />
+    <Reference Include="System.Web.ApplicationServices" />
+    <Reference Include="System.ComponentModel.DataAnnotations" />
+    <Reference Include="System" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Data.DataSetExtensions" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.Xml.Linq" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Web" />
+    <Reference Include="System.Xml" />
+    <Reference Include="System.Configuration" />
+    <Reference Include="System.Web.Services" />
+    <Reference Include="System.EnterpriseServices" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="Control.html" />
+    <Content Include="Global.asax" />
+    <Content Include="libs\d3\d3.js" />
+    <Content Include="libs\d3\d3.min.js" />
+    <Content Include="libs\DeviceOrientationControls.js" />
+    <Content Include="libs\gltf\three.min.js" />
+    <Content Include="libs\texgen.js" />
+    <Content Include="libs\tgen.js" />
+    <Content Include="libs\Three.js" />
+    <Content Include="libs\three.min.js" />
+    <Content Include="main\app.js" />
+    <Content Include="main\game_SVGTerrainTexture.html" />
+    <Content Include="main\generalSkyBox.js" />
+    <Content Include="main\dat_gui.js" />
+    <Content Include="main\geometryStarField.js" />
+    <Content Include="main\gmaepads.js" />
+    <Content Include="main\heightFieldGeometryGenerator.js" />
+    <Content Include="main\jengaTowers.js" />
+    <Content Include="main\build_functions.js" />
+    <Content Include="main\js\loadThing.js" />
+    <Content Include="main\js\scottUtils.js" />
+    <Content Include="main\landscape01.js" />
+    <Content Include="main\obj\building-wall.jpg" />
+    <Content Include="main\obj\DSC_0120.JPG" />
+    <Content Include="main\obj\grid1.js" />
+    <Content Include="main\obj\grid2.js" />
+    <Content Include="main\obj\hex_grid_green.jpg" />
+    <Content Include="main\obj\scottsign.obj" />
+    <Content Include="main\obj\sign.js" />
+    <Content Include="main\obj\squid_with_texture.js" />
+    <Content Include="main\obj\stuff.mtl" />
+    <Content Include="main\obj\stuff.obj" />
+    <Content Include="main\obj\t90.js" />
+    <Content Include="main\obj\t90_Sections.js" />
+    <Content Include="main\obj\test.obj" />
+    <Content Include="main\obj\thingy.js" />
+    <Content Include="main\raycastVehicle - Copy.html" />
+    <Content Include="main\README.markdown" />
+    <Content Include="main\rigidVehicle_ref1.html" />
+    <Content Include="main\shaders\SkyShader.js" />
+    <None Include="main\shaders\StarShader.glsl" />
+    <Content Include="main\shell.js" />
+    <Content Include="main\simpleStarField.js" />
+    <Content Include="main\skyEffect.js" />
+    <Content Include="main\StarSky1.js" />
+    <Content Include="main\t90.js" />
+    <Content Include="main\t90c.js" />
+    <Content Include="main\terrainGenerator.js" />
+    <Content Include="main\textureBall.js" />
+    <Content Include="main\textures\bluegrid01.png" />
+    <Content Include="main\textures\bluegrid_raw.png" />
+    <Content Include="main\textures\cube\skybox\nx.jpg" />
+    <Content Include="main\textures\cube\skybox\ny.jpg" />
+    <Content Include="main\textures\cube\skybox\nz.jpg" />
+    <Content Include="main\textures\cube\skybox\px.jpg" />
+    <Content Include="main\textures\cube\skybox\py.jpg" />
+    <Content Include="main\textures\cube\skybox\pz.jpg" />
+    <Content Include="main\textures\galaxy_starfield.png" />
+    <Content Include="main\textures\Grid_pdn_01.png" />
+    <Content Include="main\textures\heightfield.png" />
+    <Content Include="main\textures\hex_grid_green.jpg" />
+    <Content Include="main\textures\hex_grid_green.png" />
+    <Content Include="main\textures\hex_grid_green_by_metatality-d62eip6.png" />
+    <Content Include="main\textures\hex_grid_green_p2.png" />
+    <Content Include="main\actor.js" />
+    <Content Include="main\textures\lensflare\hexangle.png" />
+    <Content Include="main\textures\lensflare\lensflare0.png" />
+    <Content Include="main\textures\lensflare\lensflare0_alpha.png" />
+    <Content Include="main\textures\lensflare\lensflare1.png" />
+    <Content Include="main\textures\lensflare\lensflare2.png" />
+    <Content Include="main\textures\lensflare\lensflare3.png" />
+    <Content Include="main\textures\lensflare\LICENSE.txt" />
+    <Content Include="main\shellv2.js" />
+    <Content Include="main\textures\sand.jpg" />
+    <Content Include="main\textures\terrain001.png" />
+    <Content Include="main\textures\terrain001_gblur.png" />
+    <Content Include="main\textures\terrain002.png" />
+    <Content Include="main\textures\terrain002_b.png" />
+    <Content Include="main\textures\wood01.jpg" />
+    <Content Include="main\View.js" />
+    <Content Include="main\vrRig.js" />
+    <Content Include="libs\d3\LICENSE" />
+    <None Include="Scripts\jquery-1.6.4-vsdoc.js" />
+    <Content Include="Scripts\jquery-1.6.4.js" />
+    <Content Include="Scripts\jquery-1.6.4.min.js" />
+    <Content Include="Scripts\jquery.signalR-2.2.0.js" />
+    <Content Include="Scripts\jquery.signalR-2.2.0.min.js" />
+    <Content Include="Scripts\r.js" />
+    <Content Include="Scripts\require.js" />
+    <Content Include="util\scottsign.obj" />
+    <Content Include="main\obj\squid.obj" />
+    <Content Include="packages.config" />
+    <Content Include="main\obj\t90.obj" />
+    <Content Include="main\obj\t90r1.mtl" />
+    <Content Include="main\obj\t90r1.obj" />
+    <Content Include="main\obj\grid2.mtl" />
+    <Content Include="main\obj\grid2.obj" />
+    <Content Include="main\obj\squid.mtl" />
+    <Content Include="main\obj\squid_with_texture.mtl" />
+    <Content Include="main\obj\t90.mtl" />
+    <Content Include="main\obj\t90r2.mtl" />
+    <Content Include="main\obj\t90r2.obj" />
+    <Content Include="main\obj\thing.mtl" />
+    <Content Include="main\obj\thing.obj" />
+    <Content Include="main\obj\T90\body.mtl" />
+    <Content Include="main\obj\T90\body.obj" />
+    <Content Include="main\obj\T90\cogwheel.mtl" />
+    <Content Include="main\obj\T90\cogwheel.obj" />
+    <Content Include="main\obj\T90\gun.mtl" />
+    <Content Include="main\obj\T90\gun.obj" />
+    <Content Include="main\obj\T90\guntip.mtl" />
+    <Content Include="main\obj\T90\guntip.obj" />
+    <Content Include="main\obj\T90\turret.mtl" />
+    <Content Include="main\obj\T90\turret.obj" />
+    <None Include="Properties\PublishProfiles\3dgame - FTP %282%29.pubxml" />
+    <None Include="Properties\PublishProfiles\3dgame - FTP.pubxml" />
+    <None Include="Properties\PublishProfiles\3dgame - Web Deploy.pubxml" />
+    <None Include="Web.Debug.config">
+      <DependentUpon>Web.config</DependentUpon>
+    </None>
+    <None Include="Web.Release.config">
+      <DependentUpon>Web.config</DependentUpon>
+    </None>
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="libs\cannon.js" />
+    <Content Include="main\building-wall.tga" />
+    <Content Include="main\css\style.css" />
+    <Content Include="main\heightfield.html" />
+    <Content Include="main\jengaTower.js" />
+    <Content Include="main\js\bunny.js" />
+    <Content Include="main\js\scottLoader.js" />
+    <Content Include="main\obj\building-wall.tga" />
+    <Content Include="main\obj\building.js" />
+    <Content Include="main\raycastVehicle_ref1.html" />
+    <Content Include="main\rigidVehicle.html" />
+    <Content Include="main\game.html" />
+    <Content Include="main\textures\building-wall.tga" />
+    <Content Include="main\textures\DSC_0120.JPG" />
+    <Content Include="main\textures\modern-building-wall-texture-22848948.jpg" />
+    <Content Include="img\building-wall.tga" />
+    <Content Include="index.html" />
+    <Content Include="libs\AssimpJSONLoader.js" />
+    <Content Include="libs\AWDLoader.js" />
+    <Content Include="libs\BabylonLoader.js" />
+    <Content Include="libs\BinaryLoader.js" />
+    <Content Include="libs\ColladaLoader.js" />
+    <Content Include="libs\ConvexGeometry.js" />
+    <Content Include="libs\ctm\ctm.js" />
+    <Content Include="libs\ctm\CTMLoader.js" />
+    <Content Include="libs\ctm\CTMWorker.js" />
+    <Content Include="libs\ctm\license\js-lzma.txt" />
+    <Content Include="libs\ctm\license\js-openctm.txt" />
+    <Content Include="libs\ctm\license\OpenCTM.txt" />
+    <Content Include="libs\ctm\lzma.js" />
+    <Content Include="libs\dat.gui.js" />
+    <Content Include="libs\DDSLoader.js" />
+    <Content Include="libs\deprecated\SceneLoader.js" />
+    <Content Include="libs\Detector.js" />
+    <Content Include="libs\gltf\glTF-parser.js" />
+    <Content Include="libs\gltf\glTFAnimation.js" />
+    <Content Include="libs\gltf\glTFLoader.js" />
+    <Content Include="libs\gltf\glTFLoaderUtils.js" />
+    <Content Include="libs\MTLLoader.js" />
+    <Content Include="libs\OBJLoader.js" />
+    <Content Include="libs\OBJMTLLoader.js" />
+    <Content Include="libs\PDBLoader.js" />
+    <Content Include="libs\PLYLoader.js" />
+    <Content Include="libs\PVRLoader.js" />
+    <Content Include="libs\RGBELoader.js" />
+    <Content Include="libs\scenejs.js" />
+    <Content Include="libs\smoothie.js" />
+    <Content Include="libs\Stats.js" />
+    <Content Include="libs\STLLoader.js" />
+    <Content Include="libs\SVGLoader.js" />
+    <Content Include="libs\TGALoader.js" />
+    <Content Include="libs\Three_68.js" />
+    <Content Include="libs\TrackballControls.js" />
+    <Content Include="libs\UTF8Loader.js" />
+    <Content Include="libs\VRMLLoader.js" />
+    <Content Include="libs\VTKLoader.js" />
+    <Content Include="util\cannon.serialize.js" />
+    <Content Include="Web.config" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Controlhub.cs" />
+    <Compile Include="Startup.cs" />
+    <Content Include="main\Engine.js" />
+    <Compile Include="Global.asax.cs">
+      <DependentUpon>Global.asax</DependentUpon>
+    </Compile>
+    <Compile Include="Properties\AssemblyInfo.cs" />
+  </ItemGroup>
+  <ItemGroup />
+  <PropertyGroup>
+    <VisualStudioVersion Condition="'$(VisualStudioVersion)' == ''">10.0</VisualStudioVersion>
+    <VSToolsPath Condition="'$(VSToolsPath)' == ''">$(MSBuildExtensionsPath32)\Microsoft\VisualStudio\v$(VisualStudioVersion)</VSToolsPath>
+  </PropertyGroup>
+  <Import Project="$(MSBuildBinPath)\Microsoft.CSharp.targets" />
+  <Import Project="$(VSToolsPath)\WebApplications\Microsoft.WebApplication.targets" Condition="'$(VSToolsPath)' != ''" />
+  <Import Project="$(MSBuildExtensionsPath32)\Microsoft\VisualStudio\v10.0\WebApplications\Microsoft.WebApplication.targets" Condition="false" />
+  <ProjectExtensions>
+    <VisualStudio>
+      <FlavorProperties GUID="{349c5851-65df-11da-9384-00065b846f21}">
+        <WebProjectProperties>
+          <UseIIS>False</UseIIS>
+          <AutoAssignPort>True</AutoAssignPort>
+          <DevelopmentServerPort>60907</DevelopmentServerPort>
+          <DevelopmentServerVPath>/</DevelopmentServerVPath>
+          <IISUrl>http://localhost:60907/</IISUrl>
+          <NTLMAuthentication>False</NTLMAuthentication>
+          <UseCustomServer>False</UseCustomServer>
+          <CustomServerUrl>
+          </CustomServerUrl>
+          <SaveServerSettingsInUserFile>False</SaveServerSettingsInUserFile>
+        </WebProjectProperties>
+      </FlavorProperties>
+    </VisualStudio>
+  </ProjectExtensions>
+  <!-- To modify your build process, add your task inside one of the targets below and uncomment it. 
+       Other similar extension points exist, see Microsoft.Common.targets.
+  <Target Name="BeforeBuild">
+  </Target>
+  <Target Name="AfterBuild">
+  </Target>
+  -->
+</Project>

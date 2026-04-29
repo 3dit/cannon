@@ -1,0 +1,90 @@
+﻿ENGINE_FUNC.prototype.create_dat_gui = function (settings, engine) {
+    var gui = null;
+
+    if (window.dat != undefined) {
+        gui = new dat.GUI();
+
+        gui.domElement.parentNode.style.zIndex = 120;
+
+        //Scott's folder
+        var sf = gui.addFolder("Scott's Controls");
+        sf.add(settings, 'chaseCamRelX').min(-50).max(50).onChange(function (x) {
+        });
+        sf.add(settings, 'chaseCamRelY').min(-50).max(50).onChange(function (y) {
+        });
+        sf.add(settings, 'chaseCamRelZ').min(-50).max(50).onChange(function (z) {
+        });
+        sf.add(settings, 'cameraFOV').min(0).max(180).onChange(function (newFOV) {
+        });
+
+        // World folder
+        var wf = gui.addFolder('World');
+        // Pause
+        wf.add(settings, 'paused').onChange(function (p) {
+            /*if(p){
+                smoothie.stop();
+            } else {
+                smoothie.start();
+            }*/
+        });
+        wf.add(settings, 'stepFrequency', 60, 60 * 10).step(60);
+        var maxg = 100;
+        wf.add(settings, 'gx', -maxg, maxg).onChange(function (gx) {
+            if (!isNaN(gx)) {
+                world.gravity.set(gx, settings.gy, settings.gz);
+            }
+        });
+        wf.add(settings, 'gy', -maxg, maxg).onChange(function (gy) {
+            if (!isNaN(gy))
+                world.gravity.set(settings.gx, gy, settings.gz);
+        });
+        wf.add(settings, 'gz', -maxg, maxg).onChange(function (gz) {
+            if (!isNaN(gz))
+                world.gravity.set(settings.gx, settings.gy, gz);
+        });
+        wf.add(settings, 'quatNormalizeSkip', 0, 50).step(1).onChange(function (skip) {
+            if (!isNaN(skip)) {
+                world.quatNormalizeSkip = skip;
+            }
+        });
+        wf.add(settings, 'quatNormalizeFast').onChange(function (fast) {
+            world.quatNormalizeFast = !!fast;
+        });
+
+        // Solver folder
+        var sf = gui.addFolder('Solver');
+        sf.add(settings, 'iterations', 1, 50).step(1).onChange(function (it) {
+            world.solver.iterations = it;
+        });
+        sf.add(settings, 'k', 10, 10000000).onChange(function (k) {
+            self.setGlobalSpookParams(settings.k, settings.d, 1 / settings.stepFrequency);
+        });
+        sf.add(settings, 'd', 0, 20).step(0.1).onChange(function (d) {
+            self.setGlobalSpookParams(settings.k, settings.d, 1 / settings.stepFrequency);
+        });
+        sf.add(settings, 'tolerance', 0.0, 10.0).step(0.01).onChange(function (t) {
+            world.solver.tolerance = t;
+        });
+
+        //fun
+        var fun = gui.addFolder('Stuff');
+        fun.add(settings, 'shellcamforward', true).onChange(function (c) {
+            engine.setShellCamForward(c);
+        });
+        fun.add(settings, 'shellcamreverse', true).onChange(function (c) {
+            engine.setShellCamReverse(c);
+        });
+
+        fun.add(settings, 'alpha', 0, 360).step(5).onChange(function(alpha) {
+            engine.orientation.alpha = alpha;
+        });
+        fun.add(settings, 'beta', -180, 180).step(5).onChange(function (beta) {
+            engine.orientation.beta = beta;
+        });
+        fun.add(settings, 'gamma', -90, 90).step(5).onChange(function (gamma) {
+            engine.orientation.gamma = gamma;
+        });
+    }
+
+    return gui;
+}
