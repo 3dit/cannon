@@ -253,8 +253,75 @@ _builder.createThing = function (groundMaterial) {
 }
 
 _builder.addBuildings = function () {
-	//--!====   
-	var buildingLightMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, emissive: { r: 1, g: 1, b: 1 } });
+	// Aircraft collision-avoidance beacon. Rendered as a screen-aligned billboard quad
+	// with a custom shader so distant viewers see a bright core + soft halo + outer
+	// corona — the visual signature of a real obstruction light, not a red sphere.
+	// Additive blending lets the glow read against any sky brightness.
+	//
+	// Note on derivation of the radial coord: we use `position.xy / halfSize` from the
+	// plane geometry rather than the `uv` attribute, because Three.js r71's
+	// ShaderMaterial doesn't always wire `uv` through reliably. `position` is always
+	// populated, so this is the safe path.
+	var beaconHalfSize = 15.0; // half-extent of the billboard quad in world units
+
+	var beaconUniforms = {
+		intensity: { type: "f", value: 3.0 },
+		halfSize:  { type: "f", value: beaconHalfSize },
+		coreColor: { type: "v3", value: new THREE.Vector3(1.00, 0.80, 0.86) },
+		haloColor: { type: "v3", value: new THREE.Vector3(1.00, 0.92, 0.95) }
+	};
+
+	var beaconMaterial = new THREE.ShaderMaterial({
+		uniforms: beaconUniforms,
+		vertexShader: [
+			"uniform float halfSize;",
+			"varying vec2 vQuad;",
+			"void main() {",
+			// Normalised quad coord in [-1,1], independent of the uv attribute.
+			"    vQuad = position.xy / halfSize;",
+			// Screen-aligned billboard: take only the translation column of the
+			// model-view matrix, then offset in view-space by the quad's local xy.
+			// The quad always faces the camera regardless of where it sits.
+			"    vec4 mv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);",
+			"    mv.xy += position.xy;",
+			"    gl_Position = projectionMatrix * mv;",
+			"}"
+		].join("\n"),
+		fragmentShader: [
+			"uniform float intensity;",
+			"uniform vec3 coreColor;",
+			"uniform vec3 haloColor;",
+			"varying vec2 vQuad;",
+			"void main() {",
+			"    float r = length(vQuad);",
+			"    if (r > 1.0) discard;",
+			// Bright but not pin-point core — the lamp itself.
+			"    float core = exp(-r * r * 28.0);",
+			// Inner halo — strong glow that surrounds the lamp. This is the part
+			// the eye reads as "this is a light source."
+			"    float halo = exp(-r * r * 4.0);",
+			// Outer corona — soft atmospheric scatter that fades to zero at the
+			// quad edge. Wider than the halo so the gradient is unmistakable.
+			"    float corona = pow(max(0.0, 1.0 - r), 2.2);",
+			"    vec3 col = coreColor * core * 6.0",
+			"             + haloColor * halo * 1.4",
+			"             + haloColor * corona * 0.55;",
+			"    gl_FragColor = vec4(col * intensity, 1.0);",
+			"}"
+		].join("\n"),
+		transparent: true,
+		blending: THREE.AdditiveBlending,
+		depthWrite: false,
+		depthTest: true,
+		side: THREE.DoubleSide,
+		fog: false
+	});
+
+	// Halo radius in world units. Buildings are scaled ×6 with a top at z≈450 and
+	// sit on a 3000-unit ring, so the beacon needs to be a few hundred units across
+	// for the halo gradient to be visible at game-play distance.
+	var beaconSize = beaconHalfSize * 2.0;
+	var beaconGeom = new THREE.PlaneGeometry(beaconSize, beaconSize);
 
 	ENGINE.jsonLoader.load('./obj/building.js', function (geometry, materials) {
 		amaterial = new THREE.MeshFaceMaterial(materials);
@@ -275,14 +342,14 @@ _builder.addBuildings = function () {
 			aobject.position.x = xpos;
 			aobject.position.z = 0;
 
-			//build light
-			var lightGeom = new THREE.SphereGeometry(5, 5, 5);
-			var lightSphere = new THREE.Mesh(lightGeom, buildingLightMaterial);
-
+			var lightSphere = new THREE.Mesh(beaconGeom, beaconMaterial);
 			var lightPosition = new THREE.Vector3(5, 5, 200 * s);
 			aobject.updateMatrixWorld(); aobject.updateMatrix();
 			aobject.localToWorld(lightPosition);
 			lightSphere.position.set(lightPosition.x, lightPosition.y, (75 * s) + 50);
+			// Draw beacons after opaque scene so the additive glow sits on top
+			// of the sky and buildings cleanly.
+			lightSphere.renderOrder = 999;
 
 			ENGINE.scene.add(aobject);
 			ENGINE.scene.add(lightSphere);
@@ -290,30 +357,24 @@ _builder.addBuildings = function () {
 			buildings.push(aobject);
 		}
 	});
-	lightOff();
 
-	function lightOn() {
-		buildingLightMaterial.emissive = { r: 1, g: 1, b: 1 };
-		buildingLightMaterial.color = { r: 1, g: .1, b: .1 };
-		buildingLightMaterial.opacity = 1;
-		buildingLightMaterial.fog = false;
-		buildingLightMaterial.visible = true;
-	}
-
-	function lightOff() {
-		buildingLightMaterial.emissive = { r: 0, g: 0, b: 0 };
-		buildingLightMaterial.color = { r: 0, g: 0, b: 0 };
-		buildingLightMaterial.opacity = 0;
-		buildingLightMaterial.fog = true;
-		buildingLightMaterial.visible = false;
-	}
-
-	setInterval(function () {
-		lightOn();
-		setTimeout(function () {
-			lightOff();
-		}, 300)
-	}, 1200);
+	// Smooth flash envelope — cosine bell ramps the beacon up and down so it
+	// never snaps on. ~1.2 s cadence with a ~320 ms visible flash matches typical
+	// FAA L-864 obstruction-beacon timing.
+	var period = 1200;
+	var flashWidth = 320;
+	var startTime = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+	(function tickBeacon() {
+		requestAnimationFrame(tickBeacon);
+		var now = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+		var t = ((now - startTime) % period) / flashWidth;
+		var v = 0.0;
+		if (t <= 1.0) {
+			// 0 → 1 → 0 over the flash window, smooth at both ends.
+			v = 0.5 - 0.5 * Math.cos(t * Math.PI * 2.0);
+		}
+		beaconUniforms.intensity.value = v;
+	})();
 }
 
 _builder.createSunSphere = function (world) {
