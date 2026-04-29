@@ -545,6 +545,30 @@ CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
         if (obj.material) { obj.material.needsUpdate = true; }
     });
 
+    // =========================================================
+    // CAMERA SHAKE — triggered when the shockwave ring reaches the camera
+    // =========================================================
+    var shakeParams = (function () {
+        // Use the active view config's first camera — inactive cameras never get
+        // their position updated by camTracking(), so cameras[0] is useless here.
+        var viewCfg = self.engine.viewManager.currentViewConfig();
+        if (!viewCfg || !viewCfg[0]) return null;
+        var camera = viewCfg[0].camera;
+        var SW_MAXR        = (12 + sScale * 58) * 3;  // shockwave visual radius
+        var SW_DUR         = 0.50;
+        var MAX_SHAKE_DIST = 600;                      // shake fades to zero here
+        var camDist = camera.position.distanceTo(pos);
+        if (camDist >= MAX_SHAKE_DIST) return null;
+        var swSpeed    = SW_MAXR / SW_DUR;             // units per second
+        // Beyond the visual shockwave the concussion still arrives, just later
+        var delay      = Math.min(camDist / swSpeed, 0.8);
+        var distFactor = Math.pow(1.0 - (camDist / MAX_SHAKE_DIST), 1.5); // steeper falloff
+        var intensity  = sScale * distFactor * 1.5;
+        var duration   = 0.4 + sScale * 0.9;
+        return { delay: delay, intensity: intensity, duration: duration };
+    })();
+    var shakeTriggered = false;
+
     function updateLight() {
         // Brief white-hot flash
         if (t < flashLight.dur) {
@@ -576,6 +600,11 @@ CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
         updateSparks(delta);
         updateDebris(delta);
         updateLight();
+
+        if (!shakeTriggered && shakeParams && t >= shakeParams.delay) {
+            shakeTriggered = true;
+            self.engine.triggerCameraShake(shakeParams.intensity, shakeParams.duration);
+        }
 
         if (t >= LIFETIME && !cleanedUp) {
             cleanup();

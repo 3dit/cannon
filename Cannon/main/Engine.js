@@ -68,6 +68,17 @@ ENGINE_FUNC = function () {
 	this.maxNetworkInterval = 20;
 	this.lastReportTime = (new Date()).getTime();
 
+    this.cameraShake = null; // { intensity, duration, remaining, lastTime }
+
+    this.triggerCameraShake = function (intensity, duration) {
+        var cs = self.cameraShake;
+        // Merge: keep whichever is currently stronger at this moment
+        var currentAmt = cs ? cs.intensity * Math.pow(cs.remaining / cs.duration, 1.5) : 0;
+        if (intensity > currentAmt) {
+            self.cameraShake = { intensity: intensity, duration: duration, remaining: duration, lastTime: null };
+        }
+    };
+
     this.unsubscribeRequests = []; //holds actors which are to be dropped from stepping
     this.removeFromSimulationList = [];//holds list of actors who are to be dropped from simulation, bodies are to dropped from world simulation, and visualRefs removed
     this.removeFromWorldList = []; //hoilds list of bodies to be removed from the physics world simulation
@@ -197,6 +208,27 @@ ENGINE_FUNC = function () {
 			syncBodyVisuals();
             self.vrRig.update();
             self.camTracking();
+
+            // Camera shake — applied after camTracking so the base position is already set
+            if (self.cameraShake) {
+                var cs = self.cameraShake;
+                var csNow = Date.now() / 1000;
+                var csDelta = cs.lastTime ? (csNow - cs.lastTime) : 0;
+                cs.lastTime = csNow;
+                cs.remaining -= csDelta;
+                if (cs.remaining <= 0) {
+                    self.cameraShake = null;
+                } else {
+                    var amt = cs.intensity * Math.pow(cs.remaining / cs.duration, 1.5);
+                    var activeCfg = self.viewManager.currentViewConfig();
+                    for (var ci = 0; ci < activeCfg.length; ci++) {
+                        var sc = activeCfg[ci].camera;
+                        sc.position.x += (Math.random() - 0.5) * amt * 2;
+                        sc.position.y += (Math.random() - 0.5) * amt * 2;
+                        sc.position.z += (Math.random() - 0.5) * amt * 0.6;
+                    }
+                }
+            }
 
             //VR OLD
             //self.lcontrols.update();
