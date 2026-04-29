@@ -20,6 +20,7 @@
     <IISExpressWindowsAuthentication />
     <IISExpressUseClassicPipelineMode />
     <UseGlobalApplicationHostFile />
+    <Use64BitIISExpress />
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
     <DebugSymbols>true</DebugSymbols>
@@ -128,6 +129,7 @@
     <Content Include="main\shaders\SkyShader.js" />
     <None Include="main\shaders\StarShader.glsl" />
     <Content Include="main\shell.js" />
+    <Content Include="main\shellBlast.js" />
     <Content Include="main\simpleStarField.js" />
     <Content Include="main\skyEffect.js" />
     <Content Include="main\StarSky1.js" />

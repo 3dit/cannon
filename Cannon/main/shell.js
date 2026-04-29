@@ -50,7 +50,7 @@ CATALOG.shell = function () {
 	var currentPosition = new THREE.Vector3();
 	var lastPosition = new THREE.Vector3();
 	var fireVector = new THREE.Vector3();
-	var fireForce = 30000;
+	var fireForce = 30000; // overridden at fire time by settings.shellVelocity
 	var monitor = ENGINE.viewManager.monitorData;
 	var shellBody = null;
 	var lastPosition = new THREE.Vector3();
@@ -134,6 +134,7 @@ CATALOG.shell = function () {
 				fireVector.copy(gunTipWorld);
 				fireVector.sub(gunBaseWorld);
 				fireVector.normalize();
+				fireForce = ENGINE.settings.shellVelocity * shellMass;
 				fireVector.multiplyScalar(fireForce);
 
 				var gunTipVelocity = new CANNON.Vec3();
@@ -154,6 +155,7 @@ CATALOG.shell = function () {
 				self.body = shellBody;
 
 				shellBody.addShape(new CANNON.Sphere(pcRadius));//use sphere for optimization of collisions, use shell geom for render (later)
+				shellBody.linearDamping = 0.06; // ~6% velocity loss per second from air resistance
 				self.engine.world.addBody(shellBody);
 
 				//use gun matrix to create shell quaternion for orientation
@@ -197,7 +199,7 @@ CATALOG.shell = function () {
 
 	function step(delta) {
 		counter++;
-		if (counter > 500) {
+		if (counter > 5000) {
 			self.engine.removeFromSimulation(self);
 		}
 
@@ -253,33 +255,50 @@ CATALOG.shell = function () {
 		self.engine.viewManager.monitorData.sv = { v: 'shellspeed ' + (shellBody.velocity.length()) };
 
 		if (rcr.body != null && !rcr.body.isGameShell) {
-			var hitPointWorld = rcr.hitPointWorld;
+			var hitPointWorld  = rcr.hitPointWorld;
 			var hitNormalWorld = rcr.hitNormalWorld;
 
-			var deltaVector = new CANNON.Vec3(dx, dy, dz);
-			var velocity = shellBody.velocity.length();
+			// Angle of incidence: cosAngle = 1 → perpendicular strike, ≈0 → grazing
+			var velUnit = new CANNON.Vec3();
+			shellBody.velocity.unit(velUnit);
+			var cosAngle = Math.abs(velUnit.dot(hitNormalWorld));
 
-			var N_dot_Normal = hitNormalWorld.dot(deltaVector) * -2.0;
-			var reflectionVector = deltaVector.vadd(hitNormalWorld.scale(N_dot_Normal));
-			reflectionVector.normalize();
-			reflectionVector = reflectionVector.scale(velocity * 0.8);
+			// Only extreme near-parallel shots have any chance of deflecting.
+			var deflectChance = cosAngle > 0.15 ? 0.0 :
+			                    cosAngle > 0.07 ? 0.04 :
+			                    0.07; // max ~7% even at truly grazing angle
 
-			// Ensure reflection direction points away from surface (sanity-check for steep angles)
-			if (reflectionVector.dot(hitNormalWorld) < 0) {
-				reflectionVector = hitNormalWorld.scale(velocity * 0.8);
+			if (Math.random() < deflectChance) {
+				// ---- RICOCHET / DEFLECT ----
+				var deltaVector = new CANNON.Vec3(dx, dy, dz);
+				var velocity = shellBody.velocity.length();
+				var N_dot_Normal = hitNormalWorld.dot(deltaVector) * -2.0;
+				var reflectionVector = deltaVector.vadd(hitNormalWorld.scale(N_dot_Normal));
+				reflectionVector.normalize();
+				// Grazing shots retain more energy than steep hits
+				var dampFactor = 0.88 - cosAngle * 0.35;
+				reflectionVector = reflectionVector.scale(velocity * dampFactor);
+
+				if (reflectionVector.dot(hitNormalWorld) < 0) {
+					reflectionVector = hitNormalWorld.scale(velocity * 0.65);
+				}
+
+				shellBody.position.set(
+					hitPointWorld.x + hitNormalWorld.x * pcRadius * 2,
+					hitPointWorld.y + hitNormalWorld.y * pcRadius * 2,
+					hitPointWorld.z + hitNormalWorld.z * pcRadius * 2
+				);
+				shellBody.velocity.copy(reflectionVector);
+				shellBody.angularVelocity.set(0, 0, 0);
+
+			} else {
+				// ---- DETONATE ----
+				new CATALOG.detonation(hitPointWorld, hitNormalWorld, shellBody.velocity, shellBody.velocity.length());
+				shellBody.removeEventListener('collide', collideFunction);
+				unitCylinder.visible = false;
+				self.engine.removeFromSimulation(self);
+				return; // skip tracer/velocity-threshold code below — actor is done
 			}
-
-			// Offset position along normal by sphere radius so the next frame's ray
-			// starts clearly above the surface — prevents re-collision at t≈0 and
-			// embedding when the shell hits at steep angles
-			shellBody.position.set(
-				hitPointWorld.x + hitNormalWorld.x * pcRadius * 2,
-				hitPointWorld.y + hitNormalWorld.y * pcRadius * 2,
-				hitPointWorld.z + hitNormalWorld.z * pcRadius * 2
-			);
-
-			shellBody.velocity.copy(reflectionVector);
-			shellBody.angularVelocity.set(0, 0, 0);
 		}
 
 

@@ -16,6 +16,7 @@
         });
         sf.add(settings, 'cameraFOV').min(0).max(180).onChange(function (newFOV) {
         });
+        sf.add(settings, 'shellVelocity').min(100).max(5000).step(50);
 
         // World folder
         var wf = gui.addFolder('World');

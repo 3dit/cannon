@@ -116,6 +116,7 @@ ENGINE_FUNC = function () {
             chaseCamRelZ: 5,
             cameraFOV: 50,
             someValue: 3,
+            shellVelocity: 1500,
             shellcamforward: false,
             shellcamreverse: false,
             alpha: 180,
