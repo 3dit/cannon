@@ -171,4 +171,52 @@
 
     var time = 0;
 
+    // Starlight / sky ambient lighting.
+    // A HemisphereLight gives geometry two-toned ambient shading (sky vs ground),
+    // which reads much better than a flat AmbientLight on terrain and buildings.
+    // A very faint DirectionalLight stands in for moonlight — gives surfaces a
+    // subtle directional cue so flat areas aren't completely featureless at night.
+    var hemiLight = new THREE.HemisphereLight(0xffffff, 0xffffff, 0.0);
+    scene.add(hemiLight);
+
+    var moonLight = new THREE.DirectionalLight(0x8899bb, 0.0);
+    moonLight.position.set(-0.3, 1.0, 0.5).normalize();
+    scene.add(moonLight);
+
+    // Colors for the two ends of the day/night cycle.
+    var nightSkyColor    = new THREE.Color(0x0d1428); // cold blue-white — starlit sky
+    var nightGroundColor = new THREE.Color(0x060a10); // very dark blue-green — ground at night
+    var daySkyColor      = new THREE.Color(0x3f7ab5); // daylight sky blue
+    var dayGroundColor   = new THREE.Color(0x5a4225); // warm earth
+
+    var _skyColor    = new THREE.Color();
+    var _groundColor = new THREE.Color();
+
+    (function tickAmbient() {
+        requestAnimationFrame(tickAmbient);
+
+        // Normalised sun height: +1 = overhead, 0 = horizon, -1 = directly below.
+        // sunPosition is at distance 400000 so dividing gives the sine of elevation.
+        var sunY = sky.uniforms.sunPosition.value.y / 400000.0;
+
+        // Day blend: 0 at and below horizon, ramps to 1 by 10° above it.
+        // This keeps the transition tight around sunset/sunrise.
+        var day = Math.max(0.0, Math.min(1.0, sunY / 0.10));
+
+        _skyColor.copy(nightSkyColor).lerp(daySkyColor, day);
+        _groundColor.copy(nightGroundColor).lerp(dayGroundColor, day);
+
+        hemiLight.color.copy(_skyColor);
+        hemiLight.groundColor.copy(_groundColor);
+
+        // Night: starlight ambient ~0.25. Twilight: ramps to 0 as daytime lights
+        // take over. During the day the hemisphere is kept very low so it doesn't
+        // wash out the directional sunlight that the scene already has.
+        hemiLight.intensity = 0.25 - day * 0.20;
+
+        // Moonlight is only present at night and dims quickly past the horizon.
+        var nightFactor = Math.max(0.0, Math.min(1.0, -sunY / 0.05));
+        moonLight.intensity = nightFactor * 0.12;
+    })();
+
 }
