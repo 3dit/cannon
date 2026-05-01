@@ -13,15 +13,15 @@ CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
 
     var scene     = self.engine.scene;
     var t         = 0;
-    var LIFETIME  = 2.8;
+    var LIFETIME  = ENGINE.settings.detonLifetime;
     var cleanedUp = false;
 
     // Normalise inputs (accept CANNON.Vec3 or THREE.Vector3)
     var pos    = new THREE.Vector3(hitPos.x,    hitPos.y,    hitPos.z);
     var normal = new THREE.Vector3(hitNormal.x, hitNormal.y, hitNormal.z).normalize();
     var impVel = new THREE.Vector3(impactVel.x, impactVel.y, impactVel.z);
-    // sScale: 0.2 → 1.0   (1 500 ≈ typical muzzle velocity of this gun)
-    var sScale = Math.min(1.0, Math.max(0.2, impactSpeed / 1500.0));
+    // sScale: 0.2 → 1.0   (detonScaleRef ≈ typical muzzle velocity of this gun)
+    var sScale = Math.min(1.0, Math.max(0.2, impactSpeed / ENGINE.settings.detonScaleRef));
 
     // Orthonormal tangent frame (for cone distributions)
     var axisU = new THREE.Vector3();
@@ -182,7 +182,7 @@ CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
     // =========================================================
     var blastFlash = (function () {
         var DUR  = 0.48;
-        var MAXR = 6.0 + sScale * 22.0;   // 6 – 28 units
+        var MAXR = (6.0 + sScale * 22.0) * ENGINE.settings.fireballMaxR;
 
         var frag = [
             'uniform float t;',
@@ -234,8 +234,8 @@ CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
     // SHOCKWAVE — fast-expanding ring disc, much bigger radius
     // =========================================================
     var shockwave = (function () {
-        var DUR  = 0.50;                    // 0.30 / 0.60 = 0.50 s (60 % of previous speed)
-        var MAXR = (12 + sScale * 58) * 3;  // 36 – 210 units
+        var DUR  = 0.50;
+        var MAXR = (12 + sScale * 58) * 3 * ENGINE.settings.shockwaveMaxR;
 
         var vert = [
             'varying vec2 vUv;',
@@ -293,14 +293,15 @@ CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
         }
 
         scene.add(mesh);
-        return { mesh: mesh, mat: mat, dur: DUR, lt: 0 };
+        return { mesh: mesh, mat: mat, lt: 0 };
     })();
 
     function updateShockwave(delta) {
-        var s = shockwave;
+        var s   = shockwave;
+        var dur = ENGINE.settings.shockwaveDur;
         s.lt += delta;
-        if (s.lt > s.dur) { s.mesh.visible = false; return; }
-        s.mat.uniforms.t.value = s.lt / s.dur;
+        if (s.lt > dur) { s.mesh.visible = false; return; }
+        s.mat.uniforms.t.value = s.lt / dur;
     }
 
 
@@ -308,7 +309,7 @@ CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
     // SPARKS — ballistic streak lines with vertex-colour fade
     // =========================================================
     var sparkSys = (function () {
-        var NUM      = 40;
+        var NUM      = ENGINE.settings.sparkCount;
         var BASE_DUR = 0.5 + sScale * 0.35;
 
         var data = [];
@@ -316,7 +317,7 @@ CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
             var dir = coneSample(90);
             var mom = impVel.clone().normalize().negate().multiplyScalar(0.20);
             dir.add(mom).normalize();
-            var spd = 18 + sScale * 38 + Math.random() * 16;
+            var spd = (18 + sScale * 38 + Math.random() * 16) * ENGINE.settings.sparkSpeed;
             dir.multiplyScalar(spd);
             data.push({ vel: dir, dur: BASE_DUR * (0.45 + Math.random() * 0.55), age: 0 });
         }
@@ -383,9 +384,10 @@ CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
     // All share ONE ShaderMaterial (single uniform update, 55 draw calls)
     // =========================================================
     var debrisList = (function () {
-        var DEBRIS_BASE = 2.0;
-        var NUM_HEAVY   = 15;
-        var NUM_SHRAP   = 40;
+        var DEBRIS_BASE  = 2.0;
+        var NUM_HEAVY    = ENGINE.settings.debrisHeavy;
+        var NUM_SHRAP    = ENGINE.settings.debrisShrap;
+        var NUM_BOULDERS = 5;   // a handful of dramatically oversized chunks
 
         var debrisVert = [
             'varying vec3 vViewNormal;',
@@ -439,7 +441,7 @@ CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
             var dir = coneSample(78);
             var mom = impVel.clone().normalize().negate().multiplyScalar(0.08 + Math.random() * 0.10);
             dir.add(mom).normalize();
-            var spd = (6 + Math.random() * 18) * (0.5 + sScale * 0.5);
+            var spd = (6 + Math.random() * 18) * (0.5 + sScale * 0.5) * 5;
             dir.multiplyScalar(spd);
 
             pieces.push({
@@ -451,6 +453,39 @@ CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
                 ),
                 age: 0,
                 lifetime: DEBRIS_BASE * (0.60 + Math.random() * 0.40)
+            });
+        }
+
+        // --- Boulders: a few very large slow chunks that dominate the visual ---
+        var BOULDER_SHAPES = [
+            new THREE.BoxGeometry(1.2, 0.6, 0.4),
+            new THREE.TetrahedronGeometry(0.9),
+            new THREE.BoxGeometry(0.8, 1.4, 0.5),
+            new THREE.BoxGeometry(1.0, 1.0, 0.7)
+        ];
+        for (var b = 0; b < NUM_BOULDERS; b++) {
+            var bscl = 4.0 + Math.random() * 5.0;    // 4× – 9× base geometry size
+            var bgeom = BOULDER_SHAPES[Math.floor(Math.random() * BOULDER_SHAPES.length)];
+            var bmesh = new THREE.Mesh(bgeom, sharedMat);
+            bmesh.scale.set(bscl, bscl, bscl);
+            bmesh.position.copy(pos);
+            scene.add(bmesh);
+
+            var bdir = coneSample(55);               // tighter cone — heavy things don't spray wide
+            var bmom = impVel.clone().normalize().negate().multiplyScalar(0.05 + Math.random() * 0.08);
+            bdir.add(bmom).normalize();
+            var bspd = (3 + Math.random() * 8) * (0.4 + sScale * 0.6) * 5;
+            bdir.multiplyScalar(bspd);
+
+            pieces.push({
+                mesh: bmesh, vel: bdir,
+                angVel: new THREE.Vector3(
+                    (Math.random() - 0.5) * 4,
+                    (Math.random() - 0.5) * 4,
+                    (Math.random() - 0.5) * 4
+                ),
+                age: 0,
+                lifetime: DEBRIS_BASE * (0.80 + Math.random() * 0.40)
             });
         }
 
@@ -467,7 +502,7 @@ CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
             var dir2 = coneSample(95);
             var mom2 = impVel.clone().normalize().negate().multiplyScalar(0.18 + Math.random() * 0.12);
             dir2.add(mom2).normalize();
-            var spd2 = (20 + Math.random() * 45) * (0.6 + sScale * 0.4);
+            var spd2 = (20 + Math.random() * 45) * (0.6 + sScale * 0.4) * 5;
             dir2.multiplyScalar(spd2);
 
             pieces.push({
@@ -514,7 +549,7 @@ CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
     // =========================================================
     var flashLight = (function () {
         var range = 135 + sScale * 145;
-        var light = new THREE.PointLight(0xffffff, 10.0 * sScale, range);
+        var light = new THREE.PointLight(0xffffff, ENGINE.settings.flashPeak * sScale, range);
         light.position.set(pos.x + normal.x * 2, pos.y + normal.y * 2, pos.z + normal.z * 2);
         scene.add(light);
         return { light: light, dur: 0.18 };
@@ -523,16 +558,9 @@ CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
     // =========================================================
     // BLAST LIGHT — sustained omni that fades with the fireball
     // =========================================================
-    var BLAST_PEAK = 18.0;
-
     var blastLight = (function () {
-        // r68 computes lighting at vertices, not fragments.  Large terrain triangles
-        // can have all their vertices outside a small-radius point light even when
-        // the explosion sits in the middle of a face.  Use a range large enough to
-        // cover surrounding vertices, and start at full intensity immediately so the
-        // first rendered frame is not dark.
-        var range = 30 + sScale * 40;   // 300 – 600 units
-        var light = new THREE.PointLight(0xff8020, BLAST_PEAK * sScale, range);
+        var range = 30 + sScale * 40;
+        var light = new THREE.PointLight(0xff8020, ENGINE.settings.blastPeak * sScale, range);
         light.position.set(pos.x + normal.x * 12, pos.y + normal.y * 12, pos.z + normal.z * 12);
         scene.add(light);
         return { light: light };
@@ -563,7 +591,7 @@ CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
         // Beyond the visual shockwave the concussion still arrives, just later
         var delay      = Math.min(camDist / swSpeed, 0.8);
         var distFactor = Math.pow(1.0 - (camDist / MAX_SHAKE_DIST), 1.5); // steeper falloff
-        var intensity  = sScale * distFactor * 1.5;
+        var intensity  = sScale * distFactor * ENGINE.settings.shakeScale;
         var duration   = 0.4 + sScale * 0.9;
         return { delay: delay, intensity: intensity, duration: duration };
     })();
@@ -573,7 +601,7 @@ CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
         // Brief white-hot flash
         if (t < flashLight.dur) {
             var p = t / flashLight.dur;
-            flashLight.light.intensity = Math.pow(1.0 - p, 1.8) * 10.0 * sScale;
+            flashLight.light.intensity = Math.pow(1.0 - p, 1.8) * ENGINE.settings.flashPeak * sScale;
             var g = 1.0  - p * 0.50;
             var b = 0.80 - p * 0.80;
             flashLight.light.color.setRGB(1.0, Math.max(0.35, g), Math.max(0.0, b));
@@ -584,7 +612,7 @@ CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
         // Sustained blast glow decays over full lifetime, warm orange → deep red
         var bp    = Math.min(t / LIFETIME, 1.0);
         var bPeak = Math.pow(Math.max(0, 1.0 - bp), 1.4);
-        blastLight.light.intensity = bPeak * BLAST_PEAK * sScale;
+        blastLight.light.intensity = bPeak * ENGINE.settings.blastPeak * sScale;
         blastLight.light.color.setRGB(1.0, Math.max(0.10, 0.60 - bp * 0.50), 0.0);
     }
 

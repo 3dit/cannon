@@ -85,6 +85,33 @@
         fun.add(settings, 'gamma', -90, 90).step(5).onChange(function (gamma) {
             engine.orientation.gamma = gamma;
         });
+
+        // Detonation folder
+        var det = gui.addFolder('Detonation');
+        det.add(settings, 'detonScaleRef', 100, 5000).step(50)
+            .name('scale ref vel');
+        det.add(settings, 'detonLifetime', 0.5, 10.0).step(0.1)
+            .name('lifetime (s)');
+        det.add(settings, 'fireballMaxR', 0.0, 5.0).step(0.1)
+            .name('fireball size');
+        det.add(settings, 'shockwaveMaxR', 0.0, 5.0).step(0.1)
+            .name('shockwave radius');
+        det.add(settings, 'shockwaveDur', 0.05, 2.0).step(0.05)
+            .name('shockwave dur (s)');
+        det.add(settings, 'sparkCount', 0, 200).step(1)
+            .name('spark count');
+        det.add(settings, 'sparkSpeed', 0.0, 5.0).step(0.1)
+            .name('spark speed');
+        det.add(settings, 'debrisHeavy', 0, 200).step(5)
+            .name('debris heavy');
+        det.add(settings, 'debrisShrap', 0, 500).step(10)
+            .name('debris shrap');
+        det.add(settings, 'flashPeak', 0, 50).step(1)
+            .name('flash peak');
+        det.add(settings, 'blastPeak', 0, 100).step(1)
+            .name('blast peak');
+        det.add(settings, 'shakeScale', 0.0, 5.0).step(0.1)
+            .name('shake scale');
     }
 
     return gui;

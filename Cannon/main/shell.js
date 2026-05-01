@@ -177,6 +177,13 @@ CATALOG.shell = function () {
 
 				shellBody.applyImpulse(fireVector, shellBody.position);
 
+				// Recoil: Newton's 3rd law — equal impulse on the chassis in the opposite direction.
+				// Applied at the gun base (not center of mass) so it also pitches the tank slightly.
+				var recoilFactor = 0.1;
+				var recoil = new CANNON.Vec3(-fireVector.x * recoilFactor, -fireVector.y * recoilFactor, -fireVector.z * recoilFactor);
+				var recoilPoint = new CANNON.Vec3(gunBaseWorld.x, gunBaseWorld.y, gunBaseWorld.z);
+				self.chassisBody.applyImpulse(recoil, recoilPoint);
+
 				break;
 
 
