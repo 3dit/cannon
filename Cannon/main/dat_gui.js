@@ -17,6 +17,9 @@
         sf.add(settings, 'cameraFOV').min(0).max(180).onChange(function (newFOV) {
         });
         sf.add(settings, 'shellVelocity').min(100).max(5000).step(50);
+        sf.add(settings, 'aimMaxRate').min(0.05).max(1.5).step(0.05).name('aim speed');
+        sf.add(settings, 'aimExtent').min(0.2).max(1.0).step(0.05).name('aim extent');
+        sf.add(settings, 'aimExponent').min(0.1).max(2.0).step(0.05).name('aim exponent');
 
         // World folder
         var wf = gui.addFolder('World');
@@ -112,6 +115,8 @@
             .name('blast peak');
         det.add(settings, 'shakeScale', 0.0, 5.0).step(0.1)
             .name('shake scale');
+        det.add(settings, 'screenFlashEnabled')
+            .name('screen flash');
     }
 
     return gui;

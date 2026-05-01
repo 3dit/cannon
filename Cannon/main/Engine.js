@@ -29,8 +29,9 @@ ENGINE_FUNC = function () {
 
     this.reportCameraOverride = reportCameraOverride;
     this.resetCameraOverride = resetCameraOverride;
-    this.overrideFrom = null;
-    this.overrideTo = null;
+    this.overrideFrom   = new THREE.Vector3();
+    this.overrideTo     = new THREE.Vector3();
+    this.overrideActive = false;
 
     this.mobileMode = true;//default to true until we can determine it's not mobile
 
@@ -69,6 +70,12 @@ ENGINE_FUNC = function () {
 	this.lastReportTime = (new Date()).getTime();
 
     this.cameraShake = null; // { intensity, duration, remaining, lastTime }
+
+    // Scratch objects for camTracking — allocated once, reused every frame to avoid per-frame GC
+    var _ct_ncp       = new CANNON.Vec3();
+    var _ct_lookPt    = new CANNON.Vec3();
+    var _ct_localCam  = new THREE.Vector3();
+    var _ct_lookLocal = new THREE.Vector3();
 
     this.triggerCameraShake = function (intensity, duration) {
         var cs = self.cameraShake;
@@ -141,12 +148,16 @@ ENGINE_FUNC = function () {
             flashPeak:     10.0,
             blastPeak:     18.0,
             shakeScale:    1.5,
+            screenFlashEnabled: true,
             shellcamforward: false,
             shellcamreverse: false,
             alpha: 180,
             beta: 0,
 			gamma: 80,
-			initialViewConfigIndex: 2
+			initialViewConfigIndex: 2,
+            aimMaxRate: 1.5,
+            aimExtent: 1.0,
+            aimExponent: 0.45,
         };
         // Extend settings with options
         if(typeof options == 'undefined') options = {};
@@ -438,13 +449,13 @@ ENGINE_FUNC = function () {
 
 
     function reportCameraOverride(from, to) {
-        self.overrideFrom = new THREE.Vector3(from.x, from.y, from.z);
-        self.overrideTo = new THREE.Vector3(to.x, to.y, to.z);
+        self.overrideFrom.set(from.x, from.y, from.z);
+        self.overrideTo.set(to.x, to.y, to.z);
+        self.overrideActive = true;
     }
 
     function resetCameraOverride() {
-        self.overrideFrom = null;
-        self.overrideTo = null;
+        self.overrideActive = false;
     }
 
 
@@ -648,11 +659,11 @@ ENGINE_FUNC = function () {
                 }
 
                 //now move camera relative to car
-                var ncp = new CANNON.Vec3(self.settings.chaseCamRelX, self.settings.chaseCamRelY, self.settings.chaseCamRelZ);
-                var p = carToLookAt.pointToWorldFrame(ncp);
+                _ct_ncp.set(self.settings.chaseCamRelX, self.settings.chaseCamRelY, self.settings.chaseCamRelZ);
+                var p = carToLookAt.pointToWorldFrame(_ct_ncp);
                 camera.position.set(p.x, p.y, p.z);
-                var lookPoint = new CANNON.Vec3(carToLookAt.position.x, carToLookAt.position.y, carToLookAt.position.z + 5);
-                camera.lookAt(lookPoint);
+                _ct_lookPt.set(carToLookAt.position.x, carToLookAt.position.y, carToLookAt.position.z + 5);
+                camera.lookAt(_ct_lookPt);
 
                 var t90vref = vehicle.chassisBody.visualref;
                 if (t90vref != null) {
@@ -662,14 +673,13 @@ ENGINE_FUNC = function () {
                     var t3js_matrix = vehicle.chassisBody.visualref.matrix;
 
                     var vr_P = vehicle.chassisBody.visualref.position;
-                    var vr_WP = vehicle.chassisBody.visualref.localToWorld(new THREE.Vector3(0, 0, 0));
-                    vr_WP = vehicle.chassisBody.visualref.localToWorld(new THREE.Vector3(0, 0, 0));
+                    // localToWorld modifies in place — reuse scratch vector, read result immediately
+                    _ct_localCam.set(0, 0, 0);
+                    var vr_WP = vehicle.chassisBody.visualref.localToWorld(_ct_localCam);
 
                     target.position.x = vr_WP.x;
                     target.position.y = vr_WP.y;
                     target.position.z = vr_WP.z;
-
-                    var vr_WPLook = vehicle.chassisBody.visualref.localToWorld(new THREE.Vector3(0, 0, 100));
 
                     var vr_R = vehicle.chassisBody.visualref.rotation;
 
@@ -749,12 +759,12 @@ ENGINE_FUNC = function () {
                 var tm = self.actors.tanks[1].gunMesh;
                 //tm.updateMatrix();
                 if (tm) {
-                    var localCamPosition = new THREE.Vector3(-.35, 0, height);
-                    var p = tm.localToWorld(localCamPosition);
+                    // Reuse scratch vectors — localToWorld modifies in place, read result before next call
+                    _ct_localCam.set(-.35, 0, height);
+                    var p = tm.localToWorld(_ct_localCam);
                     camera.position.set(p.x, p.y, p.z);
-                    ////var lookPoint = new CANNON.Vec3(carBody.position.x, carBody.position.y, carBody.position.z);
-                    var lookPointLocal = new THREE.Vector3(-20, 0, height);
-                    var lookPointWS = tm.localToWorld(lookPointLocal);
+                    _ct_lookLocal.set(-20, 0, height);
+                    var lookPointWS = tm.localToWorld(_ct_lookLocal);
 
                     camera.lookAt(lookPointWS);
 
@@ -762,19 +772,20 @@ ENGINE_FUNC = function () {
                 }
 
 
-                if (self.overrideFrom != null) {
-                    var from = new THREE.Vector3();
-                    var to = new THREE.Vector3();
+                if (self.overrideActive) {
+                    // Use pre-allocated overrideFrom/overrideTo directly — no per-frame Vector3 allocation
+                    var from, to;
                     if (self.settings.shellcamforward) {
-                        from.copy(self.overrideTo);
-                        to.copy(self.overrideFrom);
+                        from = self.overrideTo;
+                        to   = self.overrideFrom;
+                    } else if (self.settings.shellcamreverse) {
+                        from = self.overrideFrom;
+                        to   = self.overrideTo;
                     }
-                    if (self.settings.shellcamreverse) {
-                        to.copy(self.overrideTo);
-                        from.copy(self.overrideFrom);
+                    if (from) {
+                        camera.position.copy(from);
+                        camera.lookAt(to);
                     }
-                    camera.position.set(from.x, from.y, from.z);
-                    camera.lookAt(to);
                 }
 
 

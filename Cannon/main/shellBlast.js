@@ -3,6 +3,21 @@
 // sparks, geometric debris, and flash light.
 // Triggered by:  new CATALOG.detonation(hitPos, hitNormal, impactVel, impactSpeed)
 
+// Shared geometry instances — created once at module load, reused across all detonations.
+// Avoids allocating 8 geometries per detonation spawn frame.
+var _DEBRIS_GEOMS = [
+    new THREE.BoxGeometry(0.22, 0.10, 0.07),
+    new THREE.TetrahedronGeometry(0.16),
+    new THREE.BoxGeometry(0.06, 0.24, 0.05),
+    new THREE.BoxGeometry(0.14, 0.14, 0.05)
+];
+var _BOULDER_GEOMS = [
+    new THREE.BoxGeometry(1.2, 0.6, 0.4),
+    new THREE.TetrahedronGeometry(0.9),
+    new THREE.BoxGeometry(0.8, 1.4, 0.5),
+    new THREE.BoxGeometry(1.0, 1.0, 0.7)
+];
+
 CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
 
     CATALOG.Actor.call(this);
@@ -19,7 +34,10 @@ CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
     // Normalise inputs (accept CANNON.Vec3 or THREE.Vector3)
     var pos    = new THREE.Vector3(hitPos.x,    hitPos.y,    hitPos.z);
     var normal = new THREE.Vector3(hitNormal.x, hitNormal.y, hitNormal.z).normalize();
-    var impVel = new THREE.Vector3(impactVel.x, impactVel.y, impactVel.z);
+    // Pre-compute negated normalised impact direction once — reused for all momentum adds,
+    // replacing 4 separate clone+normalize+negate chains in the original.
+    var _impDir = new THREE.Vector3(impactVel.x, impactVel.y, impactVel.z).normalize().negate();
+
     // sScale: 0.2 → 1.0   (detonScaleRef ≈ typical muzzle velocity of this gun)
     var sScale = Math.min(1.0, Math.max(0.2, impactSpeed / ENGINE.settings.detonScaleRef));
 
@@ -33,16 +51,26 @@ CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
         axisV.crossVectors(normal, axisU).normalize();
     })();
 
-    // Random unit vector inside a cone of halfAngleDeg around normal
+    // Random unit vector inside a cone of halfAngleDeg around normal.
+    // Inlined component math reduces from 3 clone() calls to 1 new Vector3 per sample.
     function coneSample(halfAngleDeg) {
         var ha  = halfAngleDeg * Math.PI / 180;
         var phi = Math.random() * Math.PI * 2;
         var th  = Math.random() * ha;
         var s   = Math.sin(th), c = Math.cos(th);
-        return normal.clone().multiplyScalar(c)
-            .add(axisU.clone().multiplyScalar(s * Math.cos(phi)))
-            .add(axisV.clone().multiplyScalar(s * Math.sin(phi)));
+        var sc  = s * Math.cos(phi), ss = s * Math.sin(phi);
+        return new THREE.Vector3(
+            normal.x * c + axisU.x * sc + axisV.x * ss,
+            normal.y * c + axisU.y * sc + axisV.y * ss,
+            normal.z * c + axisU.z * sc + axisV.z * ss
+        );
     }
+
+    // Scratch objects for updateScreenFlash — allocated once per detonation instance,
+    // reused every frame instead of creating 2 Matrix4s + 1 Vector3 each tick.
+    var _sfInv  = new THREE.Matrix4();
+    var _sfPVM  = new THREE.Matrix4();
+    var _sfProj = new THREE.Vector3();
 
     // Shared GLSL snippets
     var VERT_VIEWNORMAL = [
@@ -127,6 +155,7 @@ CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
         var mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
         mesh.frustumCulled = false;
         mesh.renderOrder   = 999;
+        mesh.visible       = false;
         scene.add(mesh);
 
         return { mesh: mesh, mat: mat, dur: DUR, lt: 0, ref: FLASH_REF };
@@ -135,7 +164,7 @@ CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
     function updateScreenFlash(delta) {
         var f = screenFlash;
         f.lt += delta;
-        if (f.lt > f.dur) { f.mesh.visible = false; return; }
+        if (f.lt > f.dur || !ENGINE.settings.screenFlashEnabled) { f.mesh.visible = false; return; }
 
         var camera = self.engine.viewManager.cameras[0];
         if (camera) {
@@ -147,17 +176,16 @@ CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
             var scale = Math.max(0.10, Math.min(1.2, r));
             var dFade = Math.min(1.0, r * r);
 
-            var _pvm = new THREE.Matrix4().multiplyMatrices(
-                camera.projectionMatrix,
-                new THREE.Matrix4().getInverse(camera.matrixWorld)
-            );
-            var proj    = pos.clone().applyProjection(_pvm);
-            var inFront = proj.z <= 1.0;
+            // Reuse pre-allocated scratch objects — no Matrix4/Vector3 allocation per frame
+            _sfInv.getInverse(camera.matrixWorld);
+            _sfPVM.multiplyMatrices(camera.projectionMatrix, _sfInv);
+            _sfProj.copy(pos).applyProjection(_sfPVM);
+            var inFront = _sfProj.z <= 1.0;
 
             f.mesh.visible = inFront;
             if (inFront) {
-                var sx = Math.max(-2, Math.min(2, proj.x));
-                var sy = Math.max(-2, Math.min(2, proj.y));
+                var sx = Math.max(-2, Math.min(2, _sfProj.x));
+                var sy = Math.max(-2, Math.min(2, _sfProj.y));
                 f.mat.uniforms.screenCenter.value.set(sx, sy);
                 f.mat.uniforms.screenScale.value = scale;
                 f.mat.uniforms.distFade.value    = dFade;
@@ -315,8 +343,12 @@ CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
         var data = [];
         for (var i = 0; i < NUM; i++) {
             var dir = coneSample(90);
-            var mom = impVel.clone().normalize().negate().multiplyScalar(0.20);
-            dir.add(mom).normalize();
+            // Inline the momentum add — avoids clone+normalize+negate per particle
+            var momScale = 0.20;
+            dir.x += _impDir.x * momScale;
+            dir.y += _impDir.y * momScale;
+            dir.z += _impDir.z * momScale;
+            dir.normalize();
             var spd = (18 + sScale * 38 + Math.random() * 16) * ENGINE.settings.sparkSpeed;
             dir.multiplyScalar(spd);
             data.push({ vel: dir, dur: BASE_DUR * (0.45 + Math.random() * 0.55), age: 0 });
@@ -337,7 +369,7 @@ CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
 
         var line = new THREE.Line(geo, mat, THREE.LinePieces);
         scene.add(line);
-        return { mesh: line, data: data, pos: positions, col: colors, geo: geo };
+        return { mesh: line, data: data, pos: positions, col: colors, geo: geo, mat: mat };
     })();
 
     function updateSparks(delta) {
@@ -380,14 +412,16 @@ CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
 
 
     // =========================================================
-    // DEBRIS — 55 pieces: 15 heavy chunks + 40 shrapnel
-    // All share ONE ShaderMaterial (single uniform update, 55 draw calls)
+    // DEBRIS — pieces: heavy chunks + shrapnel + boulders
+    // All share ONE ShaderMaterial (single uniform update per frame)
+    // Geometries are module-level singletons shared across detonations
+    // angVel stored as plain {x,y,z} — avoids THREE.Vector3 overhead per piece
     // =========================================================
     var debrisList = (function () {
         var DEBRIS_BASE  = 2.0;
         var NUM_HEAVY    = ENGINE.settings.debrisHeavy;
         var NUM_SHRAP    = ENGINE.settings.debrisShrap;
-        var NUM_BOULDERS = 5;   // a handful of dramatically oversized chunks
+        var NUM_BOULDERS = 5;
 
         var debrisVert = [
             'varying vec3 vViewNormal;',
@@ -419,99 +453,93 @@ CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
             depthWrite:     false
         });
 
-        // Reusable geometries — only 4 variants to keep memory low
-        var SHAPES = [
-            new THREE.BoxGeometry(0.22, 0.10, 0.07),
-            new THREE.TetrahedronGeometry(0.16),
-            new THREE.BoxGeometry(0.06, 0.24, 0.05),
-            new THREE.BoxGeometry(0.14, 0.14, 0.05)
-        ];
-
         var pieces = [];
 
         // --- Heavy chunks: large, slow, wide spread ---
         for (var i = 0; i < NUM_HEAVY; i++) {
             var scl  = 1.0 + Math.random() * 2.2;
-            var geom = SHAPES[Math.floor(Math.random() * SHAPES.length)];
+            var geom = _DEBRIS_GEOMS[Math.floor(Math.random() * _DEBRIS_GEOMS.length)];
             var mesh = new THREE.Mesh(geom, sharedMat);
             mesh.scale.set(scl, scl, scl);
             mesh.position.copy(pos);
             scene.add(mesh);
 
             var dir = coneSample(78);
-            var mom = impVel.clone().normalize().negate().multiplyScalar(0.08 + Math.random() * 0.10);
-            dir.add(mom).normalize();
+            var momScale = 0.08 + Math.random() * 0.10;
+            dir.x += _impDir.x * momScale;
+            dir.y += _impDir.y * momScale;
+            dir.z += _impDir.z * momScale;
+            dir.normalize();
             var spd = (6 + Math.random() * 18) * (0.5 + sScale * 0.5) * 5;
             dir.multiplyScalar(spd);
 
             pieces.push({
                 mesh: mesh, vel: dir,
-                angVel: new THREE.Vector3(
-                    (Math.random() - 0.5) * 10,
-                    (Math.random() - 0.5) * 10,
-                    (Math.random() - 0.5) * 10
-                ),
+                angVel: {
+                    x: (Math.random() - 0.5) * 10,
+                    y: (Math.random() - 0.5) * 10,
+                    z: (Math.random() - 0.5) * 10
+                },
                 age: 0,
                 lifetime: DEBRIS_BASE * (0.60 + Math.random() * 0.40)
             });
         }
 
         // --- Boulders: a few very large slow chunks that dominate the visual ---
-        var BOULDER_SHAPES = [
-            new THREE.BoxGeometry(1.2, 0.6, 0.4),
-            new THREE.TetrahedronGeometry(0.9),
-            new THREE.BoxGeometry(0.8, 1.4, 0.5),
-            new THREE.BoxGeometry(1.0, 1.0, 0.7)
-        ];
         for (var b = 0; b < NUM_BOULDERS; b++) {
-            var bscl = 4.0 + Math.random() * 5.0;    // 4× – 9× base geometry size
-            var bgeom = BOULDER_SHAPES[Math.floor(Math.random() * BOULDER_SHAPES.length)];
+            var bscl  = 4.0 + Math.random() * 5.0;
+            var bgeom = _BOULDER_GEOMS[Math.floor(Math.random() * _BOULDER_GEOMS.length)];
             var bmesh = new THREE.Mesh(bgeom, sharedMat);
             bmesh.scale.set(bscl, bscl, bscl);
             bmesh.position.copy(pos);
             scene.add(bmesh);
 
-            var bdir = coneSample(55);               // tighter cone — heavy things don't spray wide
-            var bmom = impVel.clone().normalize().negate().multiplyScalar(0.05 + Math.random() * 0.08);
-            bdir.add(bmom).normalize();
+            var bdir = coneSample(55);
+            var bmomScale = 0.05 + Math.random() * 0.08;
+            bdir.x += _impDir.x * bmomScale;
+            bdir.y += _impDir.y * bmomScale;
+            bdir.z += _impDir.z * bmomScale;
+            bdir.normalize();
             var bspd = (3 + Math.random() * 8) * (0.4 + sScale * 0.6) * 5;
             bdir.multiplyScalar(bspd);
 
             pieces.push({
                 mesh: bmesh, vel: bdir,
-                angVel: new THREE.Vector3(
-                    (Math.random() - 0.5) * 4,
-                    (Math.random() - 0.5) * 4,
-                    (Math.random() - 0.5) * 4
-                ),
+                angVel: {
+                    x: (Math.random() - 0.5) * 4,
+                    y: (Math.random() - 0.5) * 4,
+                    z: (Math.random() - 0.5) * 4
+                },
                 age: 0,
                 lifetime: DEBRIS_BASE * (0.80 + Math.random() * 0.40)
             });
         }
 
-        // --- Shrapnel: small, fast, tighter cone ---
+        // --- Shrapnel: small, fast, wider spread ---
         for (var j = 0; j < NUM_SHRAP; j++) {
             var scl2  = 0.25 + Math.random() * 0.70;
-            var geom2 = SHAPES[Math.floor(Math.random() * SHAPES.length)];
+            var geom2 = _DEBRIS_GEOMS[Math.floor(Math.random() * _DEBRIS_GEOMS.length)];
             var mesh2 = new THREE.Mesh(geom2, sharedMat);
             mesh2.scale.set(scl2, scl2, scl2);
             mesh2.position.copy(pos);
             scene.add(mesh2);
 
-            // Shrapnel sprays wider and faster than heavy chunks
             var dir2 = coneSample(95);
-            var mom2 = impVel.clone().normalize().negate().multiplyScalar(0.18 + Math.random() * 0.12);
-            dir2.add(mom2).normalize();
+            var momScale2 = 0.18 + Math.random() * 0.12;
+            dir2.x += _impDir.x * momScale2;
+            dir2.y += _impDir.y * momScale2;
+            dir2.z += _impDir.z * momScale2;
+            dir2.normalize();
             var spd2 = (20 + Math.random() * 45) * (0.6 + sScale * 0.4) * 5;
             dir2.multiplyScalar(spd2);
 
             pieces.push({
                 mesh: mesh2, vel: dir2,
-                angVel: new THREE.Vector3(
-                    (Math.random() - 0.5) * 22,
-                    (Math.random() - 0.5) * 22,
-                    (Math.random() - 0.5) * 22
-                ),
+                angVel: {
+                    x: (Math.random() - 0.5) * 22,
+                    y: (Math.random() - 0.5) * 22,
+                    z: (Math.random() - 0.5) * 22
+                },
                 age: 0,
                 lifetime: DEBRIS_BASE * (0.35 + Math.random() * 0.50)
             });
@@ -568,10 +596,13 @@ CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
 
     // r68 bakes MAX_POINT_LIGHTS into each material's shader at first compile.
     // Adding lights after initial render means existing materials never see them.
-    // Setting needsUpdate forces a recompile with the new light count.
-    scene.traverse(function (obj) {
-        if (obj.material) { obj.material.needsUpdate = true; }
-    });
+    // Deferred to the next event-loop tick so the spawn frame is not stalled by
+    // traversing and recompiling every material in the scene.
+    setTimeout(function () {
+        scene.traverse(function (obj) {
+            if (obj.material) { obj.material.needsUpdate = true; }
+        });
+    }, 0);
 
     // =========================================================
     // CAMERA SHAKE — triggered when the shockwave ring reaches the camera
@@ -649,6 +680,16 @@ CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
         scene.remove(blastLight.light);
         var pieces = debrisList.pieces;
         for (var i = 0; i < pieces.length; i++) scene.remove(pieces[i].mesh);
+
+        // Dispose per-detonation GPU resources — geometry/material buffers on the GPU
+        // are not freed by scene.remove alone, causing VRAM to accumulate over time.
+        // Note: _DEBRIS_GEOMS / _BOULDER_GEOMS are shared singletons — do NOT dispose them.
+        screenFlash.mat.dispose(); screenFlash.mesh.geometry.dispose();
+        blastFlash.mat.dispose();  blastFlash.mesh.geometry.dispose();
+        shockwave.mat.dispose();   shockwave.mesh.geometry.dispose();
+        sparkSys.mat.dispose();    sparkSys.geo.dispose();
+        debrisList.mat.dispose();
+
         self.engine.removeFromSimulation(self);
     }
 

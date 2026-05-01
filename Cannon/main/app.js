@@ -279,44 +279,48 @@ var app;
 		for (var i = 0; i < 16; i++) buttons[i] = false;
 		for (var i = 0; i < 4; i++) axes[i] = 0.0;
 
-		var hub = $.connection.controlhub;
+		// Hub proxy is only available when served through the ASP.NET backend.
+		// Guard every hub reference so the game runs locally without SignalR.
+		var hub = (typeof $.connection !== 'undefined' && $.connection.controlhub) || null;
 
 		engine.hub = hub;
 
-		hub.client.message = function (m) {
-			console.log(m);
-		}
-
-		hub.client.gamePadUpdate = function (e) {
-			//console.log(e);
-			var values = e.split('|');
-			var buttonValues = values[0];
-			for (var i = 0; i < 16; i++) buttons[i] = buttonValues.substr(i, 1) == '1' ? true : false;
-			axes[0] = values[1] / 1e12;
-			axes[1] = values[2] / 1e12;
-			axes[2] = values[3] / 1e12;
-			axes[3] = values[4] / 1e12;
-		}
-
-		hub.client.setNetworkId = function (id, existingPlayers) {
-			console.log("Got my Id - ", id, existingPlayers);
-			for (var i in existingPlayers) {
-				var player = existingPlayers[i];
-				var b = _builder.loadT90Callback(function (o) {
-					engine.scene.add(o);
-					engine.networkPlayers['p' + player.networkId].cube = o;
-				});
-
-				engine.networkPlayers['p' + player.networkId] = { name: player.userName, pr: [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0, w: 1 }], cube: b };
+		if (hub) {
+			hub.client.message = function (m) {
+				console.log(m);
 			}
-			engine.networkId = id;
-		}
 
-		hub.client.purgeReport = function (r) {
-			console.log('PURGE REPORT');
-			var all = r.split(';');
-			for (var i in all) {
-				console.log(all[i]);
+			hub.client.gamePadUpdate = function (e) {
+				//console.log(e);
+				var values = e.split('|');
+				var buttonValues = values[0];
+				for (var i = 0; i < 16; i++) buttons[i] = buttonValues.substr(i, 1) == '1' ? true : false;
+				axes[0] = values[1] / 1e12;
+				axes[1] = values[2] / 1e12;
+				axes[2] = values[3] / 1e12;
+				axes[3] = values[4] / 1e12;
+			}
+
+			hub.client.setNetworkId = function (id, existingPlayers) {
+				console.log("Got my Id - ", id, existingPlayers);
+				for (var i in existingPlayers) {
+					var player = existingPlayers[i];
+					var b = _builder.loadT90Callback(function (o) {
+						engine.scene.add(o);
+						engine.networkPlayers['p' + player.networkId].cube = o;
+					});
+
+					engine.networkPlayers['p' + player.networkId] = { name: player.userName, pr: [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0, w: 1 }], cube: b };
+				}
+				engine.networkId = id;
+			}
+
+			hub.client.purgeReport = function (r) {
+				console.log('PURGE REPORT');
+				var all = r.split(';');
+				for (var i in all) {
+					console.log(all[i]);
+				}
 			}
 		}
 
@@ -337,14 +341,16 @@ var app;
 			$("#hud").css('display', 'inline-block');
 			$(".purgeButton").click(function () {
 				console.log('attempting purge');
-				hub.server.purge();
+				if (hub) hub.server.purge();
 			});
 		}, 500);//why does this need a timeout?
 
 
-		hub.client.spawnShell = function () {
-			var networkedShell = new CATALOG.shell(arguments);
-			console.log("SPAWN SHELL ", id, x, y, z, vx, vy, vz, qx, qy, qz, qw);
+		if (hub) {
+			hub.client.spawnShell = function () {
+				var networkedShell = new CATALOG.shell(arguments);
+				console.log("SPAWN SHELL ", id, x, y, z, vx, vy, vz, qx, qy, qz, qw);
+			}
 		}
 
 
@@ -371,39 +377,41 @@ var app;
 		//	return mo;
 		//}
 
-		hub.client.playerUpdate = function (id, m) {
-			//console.log('player update ', id, x, y, z);
-			var player = engine.networkPlayers['p' + id];
-			if (!player) {
+		if (hub) {
+			hub.client.playerUpdate = function (id, m) {
+				//console.log('player update ', id, x, y, z);
+				var player = engine.networkPlayers['p' + id];
+				if (!player) {
+					var b = _builder.loadT90Callback(function (o) {
+						engine.scene.add(o);
+						engine.networkPlayers['p' + player.networkId].cube = o;
+					});
+					player = { name: 'unknown', pr: [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0, w: 1 }], cube: b };
+					engine.networkPlayers['p' + id] = player;
+				}
+				//var recomposedMatrix = engine.recomposeSimplifiedMatrix(m);
+				var pr = engine.recomposePR(m);
+				//ENGINE.viewManager.monitorData.m = { output: smo_temp(recomposedMatrix) };
+				player.pr = pr;
+			}
+
+			hub.client.playerJoined = function (id, name) {
+				console.log('Player Joined ', id, name);
 				var b = _builder.loadT90Callback(function (o) {
 					engine.scene.add(o);
-					engine.networkPlayers['p' + player.networkId].cube = o;
+					engine.networkPlayers['p' + id].cube = o;
 				});
-				player = { name: 'unknown', pr: [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0, w: 1 }], cube: b };
-				engine.networkPlayers['p' + id] = player;
+				console.log(b);
+				engine.networkPlayers['p' + id] = { name: name, pr: [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0, w: 1 }], cube: b };
 			}
-			//var recomposedMatrix = engine.recomposeSimplifiedMatrix(m);
-			var pr = engine.recomposePR(m);
-			//ENGINE.viewManager.monitorData.m = { output: smo_temp(recomposedMatrix) };
-			player.pr = pr;
-		}
 
-		hub.client.playerJoined = function (id, name) {
-			console.log('Player Joined ', id, name);
-			var b = _builder.loadT90Callback(function (o) {
-				engine.scene.add(o);
-				engine.networkPlayers['p' + id].cube = o;
+			$.connection.hub.start().done(function () {
+				hubStarted = true;
+				var name = 'fred';
+				if (config.runNetworkGame) hub.server.registerMe(name);
+				console.log('HUB STARTED');
 			});
-			console.log(b);
-			engine.networkPlayers['p' + id] = { name: name, pr: [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0, w: 1 }], cube: b };
 		}
-
-		$.connection.hub.start().done(function () {
-			hubStarted = true;
-			var name = 'fred';
-			if (config.runNetworkGame) hub.server.registerMe(name);
-			console.log('HUB STARTED');
-		});
 
 				
 		function gamepadHandler() {
@@ -461,12 +469,15 @@ var app;
 					var tol2 = 10;
 
 					//steering and turret
+					var aimDz = 0.12; // null zone
+					var aimExt = engine.settings.aimExtent;
+					var aimExp = engine.settings.aimExponent;
 					var th = gp[targetGamePadIndex].axes[2];
-					var thv;
-					//if (th > 0) {
-					thv = Math.abs(th) * .05 /* fine control */ + Math.pow((Math.abs(th) * 0.7), 4) * 7 /* quick control */;
-					//}
-					thv *= Math.sign(th);
+					var thv = 0;
+					if (Math.abs(th) > aimDz) {
+						var thN = Math.min((Math.abs(th) - aimDz) / (aimExt - aimDz), 1.0);
+						thv = Math.sign(th) * Math.pow(thN, aimExp) * engine.settings.aimMaxRate;
+					}
 
 					if (tank1.turretSuperFineControlMode) thv *= .033;
 
@@ -475,9 +486,11 @@ var app;
 
 
 					var te = gp[targetGamePadIndex].axes[3];
-					var tev;
-					tev = Math.sign(te) * .1 /* fine contol */ + Math.pow((Math.abs(te) * 0.7), 4) * 7 /* quick control */;
-					tev *= Math.sign(te);
+					var tev = 0;
+					if (Math.abs(te) > aimDz) {
+						var teN = Math.min((Math.abs(te) - aimDz) / (aimExt - aimDz), 1.0);
+						tev = Math.sign(te) * Math.pow(teN, aimExp) * engine.settings.aimMaxRate;
+					}
 					tank1.requestGunElevation(tev);
 
 
