@@ -155,9 +155,9 @@ ENGINE_FUNC = function () {
             beta: 0,
 			gamma: 80,
 			initialViewConfigIndex: 2,
-            aimMaxRate: 1.5,
-            aimExtent: 1.0,
-            aimExponent: 0.45,
+            aimMaxRate: 1.1,
+            aimExtent: 0.8,
+            aimExponent: 1.35,
         };
         // Extend settings with options
         if(typeof options == 'undefined') options = {};

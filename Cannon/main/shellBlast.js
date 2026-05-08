@@ -18,6 +18,36 @@ var _BOULDER_GEOMS = [
     new THREE.BoxGeometry(1.0, 1.0, 0.7)
 ];
 
+// Point-light pool — lights live in the scene permanently so r68 never needs to
+// recompile shaders mid-game. Detonations claim/release entries; intensity=0 = idle.
+var _lightPool = null;
+var _POOL_SIZE  = 8;  // 4 simultaneous detonations × 2 lights each
+
+function _acquireLight(scene) {
+    if (!_lightPool) {
+        _lightPool = [];
+        for (var _i = 0; _i < _POOL_SIZE; _i++) {
+            var _l = new THREE.PointLight(0xffffff, 0, 1);
+            scene.add(_l);
+            _lightPool.push({ light: _l, inUse: false });
+        }
+        // One-time traverse: bake the full pool count into every material's shader.
+        scene.traverse(function (obj) { if (obj.material) obj.material.needsUpdate = true; });
+    }
+    for (var _j = 0; _j < _lightPool.length; _j++) {
+        if (!_lightPool[_j].inUse) { _lightPool[_j].inUse = true; return _lightPool[_j].light; }
+    }
+    return null; // pool exhausted — skip this light gracefully
+}
+
+function _releaseLight(light) {
+    if (!light || !_lightPool) return;
+    light.intensity = 0;
+    for (var _k = 0; _k < _lightPool.length; _k++) {
+        if (_lightPool[_k].light === light) { _lightPool[_k].inUse = false; return; }
+    }
+}
+
 CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
 
     CATALOG.Actor.call(this);
@@ -576,33 +606,31 @@ CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
     // FLASH LIGHT — very intense, brief point light (initial detonation crack)
     // =========================================================
     var flashLight = (function () {
-        var range = 135 + sScale * 145;
-        var light = new THREE.PointLight(0xffffff, ENGINE.settings.flashPeak * sScale, range);
-        light.position.set(pos.x + normal.x * 2, pos.y + normal.y * 2, pos.z + normal.z * 2);
-        scene.add(light);
+        var light = _acquireLight(scene);
+        if (light) {
+            light.color.set(0xffffff);
+            light.intensity = ENGINE.settings.flashPeak * sScale;
+            light.distance  = 135 + sScale * 145;
+            light.position.set(pos.x + normal.x * 2, pos.y + normal.y * 2, pos.z + normal.z * 2);
+        }
         return { light: light, dur: 0.18 };
     })();
 
     // =========================================================
-    // BLAST LIGHT — sustained omni that fades with the fireball
+    // BLAST LIGHT — sustained omni that grows with shockwave then fades
     // =========================================================
     var blastLight = (function () {
-        var range = 30 + sScale * 40;
-        var light = new THREE.PointLight(0xff8020, ENGINE.settings.blastPeak * sScale, range);
-        light.position.set(pos.x + normal.x * 12, pos.y + normal.y * 12, pos.z + normal.z * 12);
-        scene.add(light);
-        return { light: light };
+        var swMaxR   = (12 + sScale * 58) * 3;
+        var maxRange = swMaxR * 0.25;
+        var light    = _acquireLight(scene);
+        if (light) {
+            light.color.set(0xff8020);
+            light.intensity = ENGINE.settings.blastPeak * sScale;
+            light.distance  = 1.0;
+            light.position.set(pos.x + normal.x * 12, pos.y + normal.y * 12, pos.z + normal.z * 12);
+        }
+        return { light: light, maxRange: maxRange, growEnd: 0.22, dur: 0.70 };
     })();
-
-    // r68 bakes MAX_POINT_LIGHTS into each material's shader at first compile.
-    // Adding lights after initial render means existing materials never see them.
-    // Deferred to the next event-loop tick so the spawn frame is not stalled by
-    // traversing and recompiling every material in the scene.
-    setTimeout(function () {
-        scene.traverse(function (obj) {
-            if (obj.material) { obj.material.needsUpdate = true; }
-        });
-    }, 0);
 
     // =========================================================
     // CAMERA SHAKE — triggered when the shockwave ring reaches the camera
@@ -629,22 +657,27 @@ CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
     var shakeTriggered = false;
 
     function updateLight() {
-        // Brief white-hot flash
-        if (t < flashLight.dur) {
-            var p = t / flashLight.dur;
-            flashLight.light.intensity = Math.pow(1.0 - p, 1.8) * ENGINE.settings.flashPeak * sScale;
-            var g = 1.0  - p * 0.50;
-            var b = 0.80 - p * 0.80;
-            flashLight.light.color.setRGB(1.0, Math.max(0.35, g), Math.max(0.0, b));
-        } else {
-            flashLight.light.intensity = 0;
+        if (flashLight.light) {
+            if (t < flashLight.dur) {
+                var p = t / flashLight.dur;
+                flashLight.light.intensity = Math.pow(1.0 - p, 1.8) * ENGINE.settings.flashPeak * sScale;
+                var g = 1.0  - p * 0.50;
+                var b = 0.80 - p * 0.80;
+                flashLight.light.color.setRGB(1.0, Math.max(0.35, g), Math.max(0.0, b));
+            } else {
+                flashLight.light.intensity = 0;
+            }
         }
 
-        // Sustained blast glow decays over full lifetime, warm orange → deep red
-        var bp    = Math.min(t / LIFETIME, 1.0);
-        var bPeak = Math.pow(Math.max(0, 1.0 - bp), 1.4);
-        blastLight.light.intensity = bPeak * ENGINE.settings.blastPeak * sScale;
-        blastLight.light.color.setRGB(1.0, Math.max(0.10, 0.60 - bp * 0.50), 0.0);
+        if (blastLight.light) {
+            var bl    = blastLight;
+            var bt    = Math.min(t, bl.dur);
+            var growP = Math.min(bt / bl.growEnd, 1.0);
+            var fadeP = bt / bl.dur;
+            bl.light.distance  = growP * bl.maxRange;
+            bl.light.intensity = Math.pow(1.0 - fadeP, 1.8) * ENGINE.settings.blastPeak * sScale;
+            bl.light.color.setRGB(1.0, Math.max(0.10, 0.60 - fadeP * 0.50), 0.0);
+        }
     }
 
 
@@ -676,8 +709,8 @@ CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
         scene.remove(blastFlash.mesh);
         scene.remove(shockwave.mesh);
         scene.remove(sparkSys.mesh);
-        scene.remove(flashLight.light);
-        scene.remove(blastLight.light);
+        _releaseLight(flashLight.light);
+        _releaseLight(blastLight.light);
         var pieces = debrisList.pieces;
         for (var i = 0; i < pieces.length; i++) scene.remove(pieces[i].mesh);
 
