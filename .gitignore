@@ -2,6 +2,9 @@
 [Bb]in/
 [Oo]bj/
 
+# Re-include 3D model assets excluded by the obj/ rule above
+!Cannon/main/obj/
+
 # NuGet
 packages/
 *.nupkg
