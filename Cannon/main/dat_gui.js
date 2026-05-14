@@ -115,6 +115,8 @@
             .name('blast peak');
         det.add(settings, 'shakeScale', 0.0, 5.0).step(0.1)
             .name('shake scale');
+        det.add(settings, 'blastImpulse', 0, 50000).step(500)
+            .name('blast impulse');
         det.add(settings, 'screenFlashEnabled')
             .name('screen flash');
     }

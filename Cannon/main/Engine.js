@@ -148,6 +148,7 @@ ENGINE_FUNC = function () {
             flashPeak:     10.0,
             blastPeak:     18.0,
             shakeScale:    1.5,
+            blastImpulse:  5000,
             screenFlashEnabled: true,
             shellcamforward: false,
             shellcamreverse: false,

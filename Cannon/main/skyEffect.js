@@ -18,7 +18,8 @@
         inclination: .24,
         azimuth: 0.25,
         sun: false,
-        tester:1.0
+        tester:1.0,
+        nightAmbient: 0.25
     }
 
     for (var i in defaults) {
@@ -113,6 +114,7 @@
         skyf.add(effectController, "azimuth", 0, 1, 0.0001).onChange(guiChanged);
         skyf.add(effectController, "sun").onChange(guiChanged);
         skyf.add(effectController, "tester", 1.0, 1000.0, 1.0).onChange(guiChanged);
+        skyf.add(effectController, "nightAmbient", 0.0, 1.0, 0.01).name("Night Ambient").onChange(guiChanged);
 
         guiChanged();
 
@@ -209,10 +211,11 @@
         hemiLight.color.copy(_skyColor);
         hemiLight.groundColor.copy(_groundColor);
 
-        // Night: starlight ambient ~0.25. Twilight: ramps to 0 as daytime lights
-        // take over. During the day the hemisphere is kept very low so it doesn't
-        // wash out the directional sunlight that the scene already has.
-        hemiLight.intensity = 0.25 - day * 0.20;
+        // Night: starlight ambient is user-controlled via nightAmbient. Twilight:
+        // ramps to 0 as daytime lights take over. During the day the hemisphere is
+        // kept very low so it doesn't wash out the directional sunlight.
+        var nightAmt = self.effectController.nightAmbient;
+        hemiLight.intensity = nightAmt - day * Math.min(nightAmt, 0.20);
 
         // Moonlight is only present at night and dims quickly past the horizon.
         var nightFactor = Math.max(0.0, Math.min(1.0, -sunY / 0.05));

@@ -656,6 +656,51 @@ CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
     })();
     var shakeTriggered = false;
 
+    // =========================================================
+    // BLAST IMPULSE — outward physics impulse, timed to shockwave ring arrival
+    // Each body within shockwave range gets an impulse when the ring reaches it.
+    // Magnitude falls off linearly from peak at the epicenter to zero at MAXR.
+    // =========================================================
+    var blastImpulseList = (function () {
+        var SW_MAXR  = (12 + sScale * 58) * 3 * ENGINE.settings.shockwaveMaxR;
+        var swSpeed  = SW_MAXR / ENGINE.settings.shockwaveDur;
+        var peak     = ENGINE.settings.blastImpulse * sScale;
+        var scheduled = [];
+        var bodies   = self.engine.world.bodies;
+
+        for (var _bi = 0; _bi < bodies.length; _bi++) {
+            var _b = bodies[_bi];
+            if (_b.mass === 0) continue;
+
+            var _dx = _b.position.x - pos.x;
+            var _dy = _b.position.y - pos.y;
+            var _dz = _b.position.z - pos.z;
+            var _dist = Math.sqrt(_dx * _dx + _dy * _dy + _dz * _dz);
+            if (_dist < 0.01 || _dist > SW_MAXR) continue;
+
+            var _falloff = 1.0 - (_dist / SW_MAXR);
+            var _mag     = peak * _falloff;
+            var _inv     = 1.0 / _dist;
+            scheduled.push({
+                body:    _b,
+                applyAt: _dist / swSpeed,
+                impulse: new CANNON.Vec3(_dx * _inv * _mag, _dy * _inv * _mag, _dz * _inv * _mag),
+                applied: false
+            });
+        }
+        return scheduled;
+    })();
+
+    function updateBlastImpulses() {
+        for (var _ii = 0; _ii < blastImpulseList.length; _ii++) {
+            var _entry = blastImpulseList[_ii];
+            if (!_entry.applied && t >= _entry.applyAt) {
+                _entry.applied = true;
+                _entry.body.applyImpulse(_entry.impulse, _entry.body.position);
+            }
+        }
+    }
+
     function updateLight() {
         if (flashLight.light) {
             if (t < flashLight.dur) {
@@ -697,6 +742,8 @@ CATALOG.detonation = function (hitPos, hitNormal, impactVel, impactSpeed) {
             shakeTriggered = true;
             self.engine.triggerCameraShake(shakeParams.intensity, shakeParams.duration);
         }
+
+        updateBlastImpulses();
 
         if (t >= LIFETIME && !cleanedUp) {
             cleanup();
