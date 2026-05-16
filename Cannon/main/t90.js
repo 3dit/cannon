@@ -17,6 +17,7 @@
     var spotlightColor = this.spotlightColor = options.spotlightColor ? options.spotlightColor : 0xffffff;
 
     var trackingLight = createSpotLight();
+    var hitboxGhost = null; // THREE.Object3D wireframe ghost of chassisBody shapes
 
     //this.getUpdateFunction = function () {
     //    return this.step;
@@ -39,24 +40,80 @@
         ENGINE.subscribeToUpdate(self);
 
         function loadMeshAndDecorateBody(body) {
-            t90.loadObject({
-                path: './obj/t90r2.obj', position: location,
-                scale: 5,
-                callback: function (theMesh) {
-                    scene.add(theMesh);
-                    ENGINE.updateBodies.push({ body: body, mesh: theMesh });//decorate body with a mesh which matches body position/orientation
+
+            function addGun(theGunMesh) {
+                self.gunMesh = theGunMesh;
+                self.turretMesh.add(theGunMesh);
+
+                var gunShape = t90.meshToConvexShape(theGunMesh, 5, null);
+                if (gunShape) {
+                    chassisBody.addShape(gunShape, new CANNON.Vec3(-2.75, 0, 1.93));
+                } else {
+                    var barrelShape = new CANNON.Cylinder(0.18, 0.18, 5.4, 8);
+                    var barrelQuat  = new CANNON.Quaternion();
+                    barrelQuat.setFromAxisAngle(new CANNON.Vec3(0, 0, 1), Math.PI / 2);
+                    chassisBody.addShape(barrelShape, new CANNON.Vec3(-2.75, 0, 1.93), barrelQuat);
                 }
+
+                // All shapes added — build wireframe ghost
+                console.log('[t90] building hitbox ghost, shapes:', chassisBody.shapes.length);
+                hitboxGhost = t90.buildBodyHitboxGhost(chassisBody);
+                console.log('[t90] ghost children:', hitboxGhost.children.length);
+                hitboxGhost.visible = !!ENGINE.settings.showHitboxes;
+                scene.add(hitboxGhost);
+            }
+
+            function addTurret(theTurretMesh) {
+                self.turretMesh = theTurretMesh;
+                self.bodyMesh.add(self.turretMesh);
+
+                var turretShape = t90.meshToConvexShape(theTurretMesh, 5, null);
+                if (turretShape) {
+                    chassisBody.addShape(turretShape, new CANNON.Vec3(0, 0, 1.315));
+                } else {
+                    chassisBody.addShape(new CANNON.Box(new CANNON.Vec3(2.5, 1.45, 0.95)), new CANNON.Vec3(0.5, 0, 1.9));
+                }
+
+                t90.loadObject({
+                    path: './obj/T90/gun.obj', position: { x: -.55, y: 0, z: .123 },
+                    scale: 1,
+                    callback: addGun
+                });
+            }
+
+            function addBody(theBodyMesh) {
+                self.bodyMesh = theBodyMesh;
+                scene.add(self.bodyMesh);
+                ENGINE.syncMeshWithBody(theBodyMesh, chassisBody);
+
+                var bodyShape = t90.meshToConvexShape(theBodyMesh, 5, null);
+                if (bodyShape) {
+                    chassisBody.addShape(bodyShape, new CANNON.Vec3(0, 0, 0));
+                } else {
+                    chassisBody.addShape(new CANNON.Box(new CANNON.Vec3(6, 2.8, 1.0)), new CANNON.Vec3(0, 0, 0));
+                }
+
+                t90.loadObject({
+                    path: './obj/T90/turret.obj', position: { x: 0, y: 0, z: .263 },
+                    scale: 1,
+                    callback: addTurret
+                });
+            }
+
+            t90.loadObject({
+                path: './obj/T90/body.obj', position: { x: 10, y: 10, z: 0 },
+                scale: 5,
+                callback: addBody
             });
         }
     }
 
-    function buildCar() {
-        var chassisShape;
-        chassisShape = new CANNON.Box(new CANNON.Vec3(6, 2.8, 1.0));
+	function buildCar() {
+		// chassisBody starts with NO shapes — they are added later once the OBJ
+		// mesh parts load and convex hull shapes are derived from the geometry.
 		chassisBody = new CANNON.Body({ mass: mass, collisionFilterGroup: ENGINE.collisionGroups.target, collisionFilterMask: ENGINE.collisionGroups.target });
-        chassisBody.addShape(chassisShape);
-        chassisBody.position.set(location.x + 10, location.y, location.z);
-        chassisBody.angularVelocity.set(0, 0, 0);
+		chassisBody.position.set(startPosition.x, startPosition.y, startPosition.z);
+		chassisBody.angularVelocity.set(0, 0, 0);
 
         var options = {
             radius: 1.3,
@@ -137,6 +194,10 @@
     }
 
     function getChassisBody() { return chassisBody; };
+
+    this.setHitboxVisible = function (visible) {
+        if (hitboxGhost) hitboxGhost.visible = !!visible;
+    };
 
     //world point in front and ahead of vehicle
     this.leadPointWorldPosition = function () {
@@ -289,6 +350,28 @@
         }
 
         updateTrackingLight();
+
+        // Sync hitbox ghost with physics body
+        if (hitboxGhost) {
+            var show = !!ENGINE.settings.showHitboxes;
+            hitboxGhost.visible = show;
+            if (hitboxGhost.visible) {
+                hitboxGhost.position.set(
+                    chassisBody.position.x,
+                    chassisBody.position.y,
+                    chassisBody.position.z
+                );
+                hitboxGhost.quaternion.set(
+                    chassisBody.quaternion.x,
+                    chassisBody.quaternion.y,
+                    chassisBody.quaternion.z,
+                    chassisBody.quaternion.w
+                );
+                if (self.bodyMesh) self.bodyMesh.visible = false;
+            } else {
+                if (self.bodyMesh) self.bodyMesh.visible = true;
+            }
+        }
 
     };
 }

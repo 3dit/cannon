@@ -150,6 +150,7 @@ ENGINE_FUNC = function () {
             shakeScale:    1.5,
             blastImpulse:  5000,
             screenFlashEnabled: true,
+            showHitboxes: false,
             shellcamforward: false,
             shellcamreverse: false,
             alpha: 180,

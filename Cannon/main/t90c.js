@@ -45,6 +45,7 @@
 	var spotlightColor = this.spotlightColor = options.spotlightColor ? options.spotlightColor : 0xffffff;
 
 	var trackingLight = createSpotLight();
+	var hitboxGhost = null; // THREE.Object3D holding wireframe ghost shapes
 
 	this.getVehicle = function () {
 		return vehicle;
@@ -63,19 +64,45 @@
 		ENGINE.subscribeToUpdate(self);
 
 		function addGun(theGunMesh) {
-			//theGunMesh.children[0].material.shading = THREE.SmoothShading;
-			//theGunMesh.children[0].material.color = 0xff0000;
-			//theGunMesh.children[0].material.needUpdate = true;
 			self.gunMesh = theGunMesh;
 			self.turretMesh.add(theGunMesh);
+
+			// Gun barrel: scale=1, positioned at x=-0.55, z=0.123 relative to turret.
+			// The turret itself is at z=1.315 on the chassis, so barrel world-Z ≈ 1.93.
+			// We use a thin convex hull; fallback is a long cylinder along X.
+			var gunShape = t90.meshToConvexShape(theGunMesh, 5, null);
+			if (gunShape) {
+				chassisBody.addShape(gunShape, new CANNON.Vec3(-2.75, 0, 1.93));
+			} else {
+				var barrelShape = new CANNON.Cylinder(0.18, 0.18, 5.4, 8);
+				var barrelQuat  = new CANNON.Quaternion();
+				barrelQuat.setFromAxisAngle(new CANNON.Vec3(0, 0, 1), Math.PI / 2);
+				chassisBody.addShape(barrelShape, new CANNON.Vec3(-2.75, 0, 1.93), barrelQuat);
+			}
+
+			// All shapes are now on chassisBody — build the wireframe ghost.
+			hitboxGhost = t90.buildBodyHitboxGhost(chassisBody);
+			hitboxGhost.visible = !!ENGINE.settings.showHitboxes;
+			scene.add(hitboxGhost);
+
 			if (options.callback) options.callback();
 			if (callbackFunc) callbackFunc(self);
-
 		}
 
-		function addTurret (theTurretMesh) {
+		function addTurret(theTurretMesh) {
 			self.turretMesh = theTurretMesh;
 			self.bodyMesh.add(self.turretMesh);
+
+			// Turret mesh is scale=1 and positioned at z=0.263 (in body-local units × 5 = 1.315 world).
+			// We add the hull shape offset by that amount on Z so it sits on top of the hull.
+			var turretOffset = new THREE.Vector3(0, 0, 0); // mesh position already encoded in vertices
+			var turretShape = t90.meshToConvexShape(theTurretMesh, 5, null);
+			if (turretShape) {
+				chassisBody.addShape(turretShape, new CANNON.Vec3(0, 0, 1.315));
+			} else {
+				chassisBody.addShape(new CANNON.Box(new CANNON.Vec3(2.5, 1.45, 0.95)), new CANNON.Vec3(0.5, 0, 1.9));
+			}
+
 			t90.loadObject({
 				path: './obj/T90/gun.obj', position: { x: -.55, y: 0, z: .123 },
 				scale: 1,
@@ -86,13 +113,24 @@
 		function addBody(theBodyMesh) {
 			self.bodyMesh = theBodyMesh;
 			scene.add(self.bodyMesh);
-			ENGINE.syncMeshWithBody(theBodyMesh, chassisBody);//decorate body with a mesh which matches body position/orientation
+			ENGINE.syncMeshWithBody(theBodyMesh, chassisBody);
+
+			// Derive a convex-hull collision shape directly from the body geometry.
+			// The mesh is loaded at scale 5 and positioned at 'location', so we pass
+			// scale=5 and no offset — the hull sits at the chassis body origin.
+			var bodyShape = t90.meshToConvexShape(theBodyMesh, 5, null);
+			if (bodyShape) {
+				chassisBody.addShape(bodyShape, new CANNON.Vec3(0, 0, 0));
+			} else {
+				// Fallback: coarse hull box if convex construction fails
+				chassisBody.addShape(new CANNON.Box(new CANNON.Vec3(6, 2.8, 1.0)), new CANNON.Vec3(0, 0, 0));
+			}
+
 			t90.loadObject({
 				path: './obj/T90/turret.obj', position: { x: 0, y: 0, z: .263 },
 				scale: 1,
 				callback: addTurret
-			})
-
+			});
 		}
 
 		function loadMeshAndDecorateBody() {
@@ -105,18 +143,10 @@
 	}
 
 	function buildCar() {
-		var chassisShape;
-		var vwidth = 2.8;
-		var vheight = 1.0;
-		var vlength = 6.0;
-		var vscale = 1.0;
-		var vmass = mass * vscale;
-		vwidth *= vscale;
-		vheight *= vscale;
-		vlength *= vscale;
-		chassisShape = new CANNON.Box(new CANNON.Vec3(vlength, vwidth, vheight));
-		chassisBody = new CANNON.Body({ mass: vmass, collisionFilterGroup: ENGINE.collisionGroups.target, collisionFilterMask: ENGINE.collisionGroups.target });
-		chassisBody.addShape(chassisShape);
+		// chassisBody starts with NO collision shapes — they are added later in
+		// addBody / addTurret / addGun once the OBJ meshes have loaded and we can
+		// derive accurate convex-hull shapes from the actual geometry.
+		chassisBody = new CANNON.Body({ mass: mass, collisionFilterGroup: ENGINE.collisionGroups.target, collisionFilterMask: ENGINE.collisionGroups.target });
 		chassisBody.position.set(location.x + 10, location.y, location.z + 2.0);
 		chassisBody.angularVelocity.set(0, 0, 0);
 		chassisBody.linearDamping = .3;
@@ -201,6 +231,10 @@
 	}
 
 	function getChassisBody() { return chassisBody; };
+
+	this.setHitboxVisible = function (visible) {
+		if (hitboxGhost) hitboxGhost.visible = !!visible;
+	};
 
 	//world point in front and ahead of vehicle
 	this.leadPointWorldPosition = function () {
@@ -563,6 +597,33 @@
 		self.setTurretGunElevation();
 		if (self.turretMesh) self.turretMesh.updateMatrixWorld();
 		if (self.gunMesh) self.gunMesh.updateMatrixWorld();
+
+		// Keep hitbox ghost in sync with the physics body
+		if (hitboxGhost) {
+			hitboxGhost.visible = !!ENGINE.settings.showHitboxes;
+			if (hitboxGhost.visible) {
+				hitboxGhost.position.set(
+					chassisBody.position.x,
+					chassisBody.position.y,
+					chassisBody.position.z
+				);
+				hitboxGhost.quaternion.set(
+					chassisBody.quaternion.x,
+					chassisBody.quaternion.y,
+					chassisBody.quaternion.z,
+					chassisBody.quaternion.w
+				);
+				// Hide all tank visual parts
+				if (self.bodyMesh)   self.bodyMesh.visible   = false;
+				if (self.turretMesh) self.turretMesh.visible = false;
+				if (self.gunMesh)    self.gunMesh.visible    = false;
+			} else {
+				// Restore all tank visual parts
+				if (self.bodyMesh)   self.bodyMesh.visible   = true;
+				if (self.turretMesh) self.turretMesh.visible = true;
+				if (self.gunMesh)    self.gunMesh.visible    = true;
+			}
+		}
 
 		if (requestFireGun) {
 			if ((Date.now() - self.lastFireTime) > self.fireInterval)

@@ -127,10 +127,32 @@
         listenFunction = function (e) {
             if (!e.contact.bi.hasExploded) {
                 shellBody.removeEventListener("collide", listenFunction);
-                //console.log("Contact between bodies:", e.contact);
-                //doExplosion(e.contact.bi.position, 200, e.contact.bi);
+
                 e.contact.bi.hasExploded = true;
                 console.log('bang!');
+
+                // Apply a large impulse to whatever was hit, along the shell's
+                // direction of travel at the moment of contact.
+                var hitBody = e.contact.bj === shellBody ? e.contact.bi : e.contact.bj;
+                if (hitBody && hitBody.mass > 0) {
+                    var sv = shellBody.velocity;
+                    var speed = Math.sqrt(sv.x*sv.x + sv.y*sv.y + sv.z*sv.z);
+                    if (speed > 0.001) {
+                        var impulseScale = shellMass * fireForce * 0.18;
+                        var inv = impulseScale / speed;
+                        var impulse = new CANNON.Vec3(sv.x * inv, sv.y * inv, sv.z * inv);
+                        // Apply at the contact point so it imparts both linear and angular motion
+                        var cp = e.contact.bj === shellBody
+                            ? new CANNON.Vec3(e.contact.rj.x, e.contact.rj.y, e.contact.rj.z)
+                            : new CANNON.Vec3(e.contact.ri.x, e.contact.ri.y, e.contact.ri.z);
+                        var worldPoint = new CANNON.Vec3(
+                            hitBody.position.x + cp.x,
+                            hitBody.position.y + cp.y,
+                            hitBody.position.z + cp.z
+                        );
+                        hitBody.applyImpulse(impulse, worldPoint);
+                    }
+                }
             }
         }
         shellBody.addEventListener("collide", listenFunction);

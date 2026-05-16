@@ -119,6 +119,18 @@
             .name('blast impulse');
         det.add(settings, 'screenFlashEnabled')
             .name('screen flash');
+
+        // Debug folder
+        var dbg = gui.addFolder('Debug');
+        dbg.add(settings, 'showHitboxes')
+            .name('Show Hitboxes')
+            .onChange(function (v) {
+                // Notify all tanks to show/hide their hitbox ghosts
+                var tanks = engine.actors.tanks;
+                for (var i = 0; i < tanks.length; i++) {
+                    if (tanks[i].setHitboxVisible) tanks[i].setHitboxVisible(v);
+                }
+            });
     }
 
     return gui;
